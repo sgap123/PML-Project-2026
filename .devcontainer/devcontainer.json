@@ -1,0 +1,49 @@
+{
+  "name": "FastAPI ML Development Container",
+  "build": {
+    "dockerfile": "../Dockerfile",
+    "context": ".."
+  },
+  
+  // Automatically install required dependencies on creation
+  "postCreateCommand": "pip install --no-cache-dir -r requirements.txt",
+
+  // Forward the FastAPI port from the container to the local machine
+  "forwardPorts": [8000],
+  
+  // VS Code injects Git into the slim image directly from your local machine
+  "features": {
+    "ghcr.io/devcontainers/features/git:1": {
+      "version": "latest"
+    },
+  },
+  
+  "workspaceFolder": "/workspace",
+
+  // Configure VS Code specifics within the container
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "python.defaultInterpreterPath": "/usr/local/bin/python",
+        "python.terminal.activateEnvInSelectedTerminal": true,
+        "editor.formatOnSave": true,
+        "python.formatting.provider": "black"
+      },
+      "extensions": [
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "ms-python.black-formatter",
+        "ms-azuretools.vscode-docker"
+      ],
+      // Automatically synchronizes your local Git username/email config into the container environment
+      "features": {
+        "ghcr.io/devcontainers/features/git-credentials:1": {}
+      }
+    }
+  },
+
+  // Keep the container running in the background
+  "shutdownAction": "stopContainer"
+}
+
+this is my present devcontainer
