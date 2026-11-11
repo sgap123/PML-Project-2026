@@ -1,1 +1,6 @@
 .devcontainer/devcontainer-lock.json
+app/__pycache__
+app/pipelines/__pycache__
+app/routers/__pycache__
+app/schemas/__pycache__
+app/services/__pycache__

@@ -30,14 +30,33 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### 3. Place Your Model
+### 3. Train and place your model
 
-Ensure your trained model is serialized and placed inside the `models/` directory:
+Training notebooks belong in `notebooks/`; see
+[notebooks/README.md](./notebooks/README.md) for setup, training, evaluation,
+and artifact-export instructions. Place trained model artifacts in `models/`.
+Name notebooks `<task>_training.ipynb` and save their artifacts as
+`models/<task>.joblib` (for example,
+`notebooks/student_impact_training.ipynb` produces
+`models/student_impact.joblib`). Include a model variant in both names when
+training multiple models for one task. The student-impact API currently
+defaults to:
 
 ```bash
-# Example file structure expected:
 models/model.pkl
 ```
+
+You can set `STUDENT_IMPACT_MODEL_PATH` to use a different artifact path.
+For example, to serve the artifact produced by
+`student_impact_training.ipynb`, run:
+
+```bash
+STUDENT_IMPACT_MODEL_PATH=models/student_impact.joblib \
+  uvicorn app.main:app --reload --port 8000
+```
+
+Training or saving additional models does not automatically expose them as API
+endpoints; each requires a registered pipeline, schema, and router.
 
 ### 4. Run the Development Server
 
@@ -113,8 +132,9 @@ curl -X POST http://localhost:8000/predict \
 │   │   └── predictions.py      # /predict endpoint
 │   └── schemas/
 │       └── prediction.py       # /predict request and response models
-├── models/
-│   └── model.pkl        # Serialized model binary
+├── notebooks/
+│   └── README.md               # Notebook setup, training, and serving guide
+├── models/                     # Trained model artifacts
 ├── Dockerfile           # Multi-stage production build script
 ├── requirements.txt     # Locked production dependencies
 └── README.md            # Service documentation
