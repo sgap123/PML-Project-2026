@@ -45,5 +45,3 @@
   // Keep the container running in the background
   "shutdownAction": "stopContainer"
 }
-
-this is my present devcontainer
