@@ -16,3 +16,15 @@ Replace `<owner>/<dataset-slug>` with the dataset's identifier from its Kaggle
 URL. If Kaggle downloads a ZIP file, extract it under `data/`. In notebooks,
 load files using paths such as `data/<filename>.csv`, starting Jupyter from the
 repository root.
+
+## Downloading the Social media impact dataset
+
+The dataset used for exploration, training and testing is
+[Impact of Social Media on Life](https://www.kaggle.com/datasets/harishyadav0506/impact-of-social-media-on-life).
+It is not committed to the repo.
+
+To download, execute from the project root:
+
+```bash
+kaggle datasets download -d harishyadav0506/impact-of-social-media-on-life -p data --unzip
+```
