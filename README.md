@@ -104,12 +104,24 @@ curl -X POST http://localhost:8000/predict \
 │   └── devcontainer.json # VS Code Devcontainer configuration
 ├── app/
 │   ├── __init__.py
-│   ├── main.py          # FastAPI application routing & lifespan
-│   ├── schemas.py       # Pydantic data validation layer
-│   └── pipeline.py      # Singleton model loader and predictor
+│   ├── main.py                 # FastAPI application setup and model lifespan
+│   ├── pipelines/
+│   │   ├── __init__.py         # Pipeline instances registered for startup and health checks
+│   │   └── student_impact.py   # Social media impact model pipeline
+│   ├── routers/
+│   │   ├── health.py           # /health endpoint
+│   │   └── predictions.py      # /predict endpoint
+│   └── schemas/
+│       └── prediction.py       # /predict request and response models
 ├── models/
 │   └── model.pkl        # Serialized model binary
 ├── Dockerfile           # Multi-stage production build script
 ├── requirements.txt     # Locked production dependencies
 └── README.md            # Service documentation
 ```
+
+Each prediction router should call its own pipeline instance from
+`app/pipelines/`. Register every instance in `PIPELINES` so it is loaded at
+startup and included in the health check. Set `STUDENT_IMPACT_MODEL_PATH` to
+configure the student-impact model independently; `MODEL_PATH` remains a
+fallback for compatibility.

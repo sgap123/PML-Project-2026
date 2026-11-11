@@ -22,14 +22,38 @@ Always prefix your branch name with the type of work being done, followed by a s
 - **Documentation:** `docs/topic` (e.g., `docs/update-readme`)
 - **Refactoring:** `refactor/component` (e.g., `refactor/pipeline-loading`)
 
-### 2. Feature & Pipeline Component Nomenclature
+### 2. Create a Separate Branch for Every Piece of Work
+
+Do not make changes directly on `main`. For each feature, fix, documentation
+update, or other task, start a new branch from the latest `main` branch. Keep
+each branch focused on one task, and open a pull request from that branch when
+the work is ready.
+
+For example:
+
+```bash
+git switch main
+git pull origin main
+git switch -c feat/stress-score-imputer
+```
+
+After the pull request is merged, switch back to `main` and update it before
+creating a separate branch for your next task:
+
+```bash
+git switch main
+git pull origin main
+git switch -c fix/gpa-schema-null
+```
+
+### 3. Feature & Pipeline Component Nomenclature
 
 When adding features or preprocessing steps for our _Social Media Impact_ models, align your variables and pipelines exactly with the schema naming conventions:
 
 - **Behavioral Variables:** Capitalized snake case matching the dataset (e.g., `Daily_Usage_Hours`, `Sleep_Quality_Score`).
 - **Categorical Transformers:** Named using the suffix `_transformer` or `_encoder` (e.g., `cat_transformer`, `platform_onehot`).
 
-### 3. Test File & Function Nomenclature
+### 4. Test File & Function Nomenclature
 
 We use structured testing names so failures can be traced instantly.
 
@@ -72,9 +96,11 @@ Commit messages must follow this structural layout:
 
 ### 1. Standard Pull Request (PR) Workflow
 
-1. **Fork the repository** and create your branch from `main` using the strict branch nomenclature:
+1. **Fork the repository** if needed, then create a new branch from the latest `main` using the strict branch nomenclature. Never commit task changes directly to `main`:
    ```bash
-   git checkout -b feat/your-feature-name
+   git switch main
+   git pull origin main
+   git switch -c feat/your-feature-name
    ```
 2. **Make your changes** following the code formatting and naming guidelines.
 3. **Write corresponding tests** matching our test function naming structure.
