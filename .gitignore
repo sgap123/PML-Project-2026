@@ -1,4 +1,6 @@
 .devcontainer/devcontainer-lock.json
+/data/*
+!/data/README.md
 app/__pycache__
 app/pipelines/__pycache__
 app/routers/__pycache__

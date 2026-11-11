@@ -134,6 +134,7 @@ curl -X POST http://localhost:8000/predict \
 │       └── prediction.py       # /predict request and response models
 ├── notebooks/
 │   └── README.md               # Notebook setup, training, and serving guide
+├── data/                       # Local datasets (not committed or included in Docker)
 ├── models/                     # Trained model artifacts
 ├── Dockerfile           # Multi-stage production build script
 ├── requirements.txt     # Locked production dependencies

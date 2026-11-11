@@ -44,6 +44,11 @@ jupyter lab
 Run Jupyter from the repository root so relative paths such as `data/...` and
 `models/...` resolve consistently.
 
+Place local datasets in `data/`. The directory's contents are ignored by Git
+and Docker, so download the dataset separately on each machine; see
+[`data/README.md`](../data/README.md) for a Kaggle CLI example. Do not commit
+private or identifiable student data.
+
 ## Notebook workflow
 
 For each model:
