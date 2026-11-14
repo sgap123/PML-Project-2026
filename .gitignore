@@ -1,8 +1,8 @@
 .devcontainer/devcontainer-lock.json
+.ipynb_checkpoints/
 /data/*
 !/data/README.md
-app/__pycache__
-app/pipelines/__pycache__
-app/routers/__pycache__
-app/schemas/__pycache__
-app/services/__pycache__
+# Python cache
+**/__pycache__/
+*.py[cod]
+
