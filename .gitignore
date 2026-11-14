@@ -2,4 +2,7 @@
 .ipynb_checkpoints/
 /data/*
 !/data/README.md
-__pycache__/
+# Python cache
+**/__pycache__/
+*.py[cod]
+
