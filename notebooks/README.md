@@ -49,6 +49,40 @@ and Docker, so download the dataset separately on each machine; see
 [`data/README.md`](../data/README.md) for a Kaggle CLI example. Do not commit
 private or identifiable student data.
 
+## Shared train/test split
+
+All model notebooks must use the same saved row indices so their evaluation
+results are comparable. After placing the dataset in `data/`, generate the
+indices once from the repository root:
+
+```bash
+python -m notebooks.lib.splitting
+```
+
+This uses `Social_media_impact_on_life.csv` by default, creates a stratified
+80/20 split with random seed `42`, and saves `train_idx.npy` and `test_idx.npy`
+under `data/splits/`. The dataset and split files are local and are not tracked
+by Git. Do not regenerate the files for each model; regenerate them only when
+the dataset or intended split settings change, then use the new files for all
+models being compared.
+
+In every notebook, load the same dataset in its original row order and apply
+the shared indices before any filtering or reordering:
+
+```python
+from notebooks.lib.config import DEFAULT_DATASET_NAME
+from notebooks.lib.data_loading import load_dataset
+from notebooks.lib.splitting import get_train_test_split
+
+X, y = load_dataset(DEFAULT_DATASET_NAME)
+X_train, X_test, y_train, y_test = get_train_test_split(X, y)
+```
+
+`get_train_test_split` loads the saved indices and selects the corresponding
+rows from `X` and `y`. Keep the dataset contents, row order, and preprocessing
+split consistent across notebooks; fit preprocessing and models using the
+training rows only.
+
 ## Notebook workflow
 
 For each model:
@@ -57,14 +91,74 @@ For each model:
    distribution, and data quality.
 2. Select features and the target explicitly. For student impact, use the
    feature names in `app/schemas/prediction.py`; the target labels expected by
-   the current API are `Beneficial`, `Neutral`, and `Negative`.
-3. Split training and evaluation data before fitting preprocessing or model
-   steps. Use stratification for classification when appropriate, and report
-   suitable metrics such as per-class precision/recall, F1, and a confusion
-   matrix. Avoid evaluating only on the training data.
-4. Put imputers, encoders, feature transformations, and the estimator in one
-   scikit-learn `Pipeline` (and `ColumnTransformer` where useful). This ensures
-   inference applies the same fitted transformations as training.
+   the current API are `Beneficial`, `Neutral`, and `Negative`. Most
+   scikit-learn classifiers accept these string labels directly, so target
+   encoding is usually unnecessary. The shared preprocessor encodes input
+   features (`X`), not the target (`y`).
+   If an estimator or workflow requires numeric target labels, use the
+   project's `notebooks.lib.label_encoder.encode_target` helper:
+
+   ```python
+   from notebooks.lib.label_encoder import encode_target
+
+   y_train, target_encoder = encode_target(y_train)
+   y_test = target_encoder.transform(y_test)
+   ```
+
+   The helper fits a `LabelEncoder` to the known labels in
+   `TARGET_ORDER`, so the mapping is consistent across splits. A
+   `LabelEncoder` sorts its `classes_`; `TARGET_ORDER` does not determine the
+   integer order. Keep the fitted encoder with the model artifact, decode
+   predicted labels with `inverse_transform`, and use `target_encoder.classes_`
+   to interpret probability columns. Do not assume a separate hard-coded
+   order. The API must also load and apply this encoder when serving a model
+   trained with encoded targets.
+3. Use the shared train/test split before fitting any transformations. Use
+   stratification for classification when appropriate, and report suitable
+   metrics such as per-class precision/recall, F1, and a confusion matrix.
+   Avoid evaluating only on the training data.
+4. Build preprocessing with `notebooks.lib.preprocessor.create_preprocessor`.
+   It returns a `ColumnTransformer` that imputes and encodes the configured
+   feature groups, optionally scaling numeric features; features not listed
+   are dropped by default.
+   Use the feature groups in `notebooks.lib.config` so the schema and
+   preprocessing stay in sync:
+
+   ```python
+   from sklearn.pipeline import Pipeline
+   from sklearn.linear_model import LogisticRegression
+
+   from notebooks.lib.config import (
+       NUMERIC_FEATURES,
+       NOMINAL_FEATURES,
+       ORDINAL_FEATURES,
+       BOOLEAN_FEATURES,
+   )
+   from notebooks.lib.preprocessor import create_preprocessor
+
+   model_pipeline = Pipeline([
+       ("preprocessor", create_preprocessor(
+           numeric_features=NUMERIC_FEATURES,
+           nominal_features=NOMINAL_FEATURES,
+           ordinal_features=ORDINAL_FEATURES,
+           boolean_features=BOOLEAN_FEATURES,
+       )),
+       ("classifier", LogisticRegression(max_iter=1000)),
+   ])
+
+   model_pipeline.fit(X_train, y_train)
+   y_pred = model_pipeline.predict(X_test)
+   ```
+
+   The preprocessor defaults to median numeric imputation, most-frequent
+   categorical imputation, one-hot nominal and ordinal encoding, ordinal
+   boolean encoding, and no numeric scaling. One-hot encoding drops the first
+   category by default. Set `one_hot_ordinal=False` to encode ordered
+   categories as integer ranks instead, or `scale_numeric=True` to scale
+   numeric features. Keep preprocessing and the estimator in the same
+   scikit-learn `Pipeline`; fit on training rows only, then use that pipeline
+   for evaluation and inference so transformations are learned only from
+   training data and applied consistently.
 5. Save the complete fitted pipeline to `models/` using the matching name
    described above. For `student_impact_training.ipynb`, save it as
    `models/student_impact.joblib`:
@@ -79,9 +173,10 @@ For each model:
    ```
 
 6. Reload the saved artifact in the notebook and run a prediction using a
-   representative row with the same feature names and types as the API input.
-   Record the data source, target definition, split strategy, metrics, and
-   artifact filename in the notebook.
+   representative, unprocessed row with the same feature names and types as
+   the API input. The saved pipeline applies preprocessing itself. Record the
+   data source, target definition, split strategy, metrics, and artifact
+   filename in the notebook.
 
 Do not use example or synthetic data as evidence of real-world model quality.
 Do not commit private or identifiable student data. Serialized `joblib`/pickle
