@@ -1,14 +1,14 @@
 # TODO: EDA & Preprocessing (`Social_media_impact_on_life.csv`)
 
 ## Setup
-- [ ] Add `data/download_dataset.py` so the dataset can be downloaded into `data/` with either option:
+- [x] Add `notebooks/lib/download_dataset.py` so the dataset can be downloaded into `data/` with either option:
   ```bash
-  python data/download_dataset.py     # Option A: one command
+  python -m notebooks.lib.download_dataset     # Option A: one command
   kaggle datasets download -d harishyadav0506/impact-of-social-media-on-life -p data --unzip   # Option B: manual
   ```
-  - [ ] Document both options in `data/README.md`
-- [ ] Generate the shared split once: `python -m notebooks.lib.splitting`
-- [ ] Create `notebooks/student_impact_eda.ipynb` (run from repo root)
+  - [x] Document both options in `data/README.md`
+- [x] Generate the shared split once: `python -m notebooks.lib.splitting`
+- [x] Create `notebooks/student_impact_eda.ipynb` (run from repo root)
 
 ## Data quality
 - [ ] Check shape, dtypes, and that `student_id` is unique and dropped
