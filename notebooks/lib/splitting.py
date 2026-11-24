@@ -1,10 +1,13 @@
 import numpy as np
+import pandas as pd
 from sklearn.model_selection import train_test_split
 from notebooks.lib.config import SPLIT_DIR, DEFAULT_DATASET_NAME, RANDOM_SEED
 from notebooks.lib.data_loading import load_dataset
 
 
-def generate_split(test_size=0.2, random_state=RANDOM_SEED, dataset_name=DEFAULT_DATASET_NAME):
+def generate_split(
+    test_size=0.2, random_state=RANDOM_SEED, dataset_name=DEFAULT_DATASET_NAME
+):
     X, y = load_dataset(name=dataset_name)
 
     indices = np.arange(len(X))
@@ -25,8 +28,15 @@ def generate_split(test_size=0.2, random_state=RANDOM_SEED, dataset_name=DEFAULT
     print(f"Testing samples: {len(test_idx)}")
     print(f"Split saved to: {SPLIT_DIR}")
 
-def get_train_test_split(X, y):
-    """Return the shared, reproducible train/test split."""
+
+def get_train_test_split(
+    X: pd.DataFrame, y: pd.Series
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
+    """Return the shared, reproducible train/test split.
+
+    Returns:
+        (X_train, X_test, y_train, y_test)
+    """
 
     train_idx = np.load(SPLIT_DIR / "train_idx.npy")
     test_idx = np.load(SPLIT_DIR / "test_idx.npy")
