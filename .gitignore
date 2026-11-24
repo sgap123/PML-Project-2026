@@ -1,7 +1,8 @@
 .devcontainer/devcontainer-lock.json
 .ipynb_checkpoints/
+# Dataset files: ignore everything in data/ except docs
 /data/*
-!/data/README.md
+!/data/*.md
 # Python cache
 **/__pycache__/
 *.py[cod]
