@@ -1,14 +1,19 @@
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
-from notebooks.lib.config import SPLIT_DIR, DEFAULT_DATASET_NAME, RANDOM_SEED
+from notebooks.lib.config import (
+    DEFAULT_DATASET_NAME,
+    DEFAULT_TARGET,
+    RANDOM_SEED,
+    SPLIT_DIR,
+)
 from notebooks.lib.data_loading import load_dataset
 
 
 def generate_split(
     test_size=0.2, random_state=RANDOM_SEED, dataset_name=DEFAULT_DATASET_NAME
 ):
-    X, y = load_dataset(name=dataset_name)
+    X, y = load_dataset(name=dataset_name, target=DEFAULT_TARGET)
 
     indices = np.arange(len(X))
 

@@ -30,33 +30,23 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### 3. Train and place your model
+### 3. Train and place the model artifacts
 
 Training notebooks belong in `notebooks/`; see
 [notebooks/README.md](./notebooks/README.md) for setup, training, evaluation,
-and artifact-export instructions. Place trained model artifacts in `models/`.
-Name notebooks `<task>_training.ipynb` and save their artifacts as
-`models/<task>.joblib` (for example,
-`notebooks/student_impact_training.ipynb` produces
-`models/student_impact.joblib`). Include a model variant in both names when
-training multiple models for one task. The student-impact API currently
-defaults to:
+and artifact-export instructions. Training and artifact creation happen
+outside the API. Export one complete, fitted preprocessing-and-model artifact
+for each target, then place the artifacts in `models/`:
 
-```bash
-models/model.pkl
-```
+| Target | Default artifact | Environment variable |
+| --- | --- | --- |
+| Overall impact | `models/overall_impact.joblib` | `OVERALL_IMPACT_MODEL_PATH` |
+| Perceived stress | `models/perceived_stress_score.joblib` | `PERCEIVED_STRESS_MODEL_PATH` |
+| Mental health | `models/mental_health_index.joblib` | `MENTAL_HEALTH_MODEL_PATH` |
+| Academic performance | `models/academic_performance_gpa.joblib` | `ACADEMIC_PERFORMANCE_MODEL_PATH` |
 
-You can set `STUDENT_IMPACT_MODEL_PATH` to use a different artifact path.
-For example, to serve the artifact produced by
-`student_impact_training.ipynb`, run:
-
-```bash
-STUDENT_IMPACT_MODEL_PATH=models/student_impact.joblib \
-  uvicorn app.main:app --reload --port 8000
-```
-
-Training or saving additional models does not automatically expose them as API
-endpoints; each requires a registered pipeline, schema, and router.
+The API only loads these pre-trained artifacts and runs inference; it does not
+load training data, fit preprocessing, or train models.
 
 ### 4. Run the Development Server
 
@@ -65,6 +55,7 @@ uvicorn app.main:app --reload --port 8000
 ```
 
 Access the interactive API documentation at: **`http://localhost:8000/docs`**
+The service is ready only when all four artifacts load successfully.
 
 ---
 
@@ -91,7 +82,15 @@ docker run -d \
 
 ## 🧪 Testing the API
 
-You can verify the API is running correctly using the built-in health check or by sending inference queries.
+Use the health check to verify all four models loaded, or send an inference
+request to one of the target-specific endpoints.
+
+Install the test dependencies and run the test suite:
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
 
 ### Health Check
 
@@ -104,15 +103,26 @@ curl -X GET http://localhost:8000/health
 ### Model Inference
 
 ```bash
-curl -X POST http://localhost:8000/predict \
+curl -X POST http://localhost:8000/predict/overall-impact \
   -H "Content-Type: application/json" \
   -d '{
-    "feature_1": 5.1,
-    "feature_2": 3.5,
-    "feature_3": 1.4,
-    "feature_4": 0.2
+    "age": 20,
+    "daily_usage_hours": 3.5,
+    "weekend_extra_hours": 2.0,
+    "sleep_duration_hours": 6.5,
+    "sleep_quality_score": 3,
+    "gender": "Female",
+    "primary_platform": "Instagram",
+    "device_type": "Smartphone",
+    "academic_level": "Undergraduate",
+    "social_comparison_frequency": "Sometimes",
+    "late_night_usage": true
   }'
 ```
+
+The other endpoints use the same request fields:
+`/predict/perceived-stress`, `/predict/mental-health`, and
+`/predict/academic-performance`.
 
 ---
 
@@ -125,13 +135,15 @@ curl -X POST http://localhost:8000/predict \
 │   ├── __init__.py
 │   ├── main.py                 # FastAPI application setup and model lifespan
 │   ├── pipelines/
-│   │   ├── __init__.py         # Pipeline instances registered for startup and health checks
-│   │   └── student_impact.py   # Social media impact model pipeline
+│   │   ├── __init__.py         # Inference pipelines registered for startup and health
+│   │   ├── base.py             # Shared pre-trained artifact loading
+│   │   ├── regression.py       # Regression inference
+│   │   └── student_impact.py   # Classification inference
 │   ├── routers/
 │   │   ├── health.py           # /health endpoint
-│   │   └── predictions.py      # /predict endpoint
+│   │   └── predictions.py      # Target-specific prediction endpoints
 │   └── schemas/
-│       └── prediction.py       # /predict request and response models
+│       └── prediction.py       # Shared request and task-specific responses
 ├── notebooks/
 │   └── README.md               # Notebook setup, training, and serving guide
 ├── data/                       # Local datasets (not committed or included in Docker)
@@ -141,8 +153,7 @@ curl -X POST http://localhost:8000/predict \
 └── README.md            # Service documentation
 ```
 
-Each prediction router should call its own pipeline instance from
+Each prediction route calls its matching inference pipeline from
 `app/pipelines/`. Register every instance in `PIPELINES` so it is loaded at
-startup and included in the health check. Set `STUDENT_IMPACT_MODEL_PATH` to
-configure the student-impact model independently; `MODEL_PATH` remains a
-fallback for compatibility.
+startup and included in the readiness check. Configure each model artifact
+independently with its target-specific environment variable.

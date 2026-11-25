@@ -7,7 +7,7 @@ experiment, for example:
 ```text
 notebooks/
 ├── README.md
-├── student_impact_training.ipynb
+├── overall_impact_training.ipynb
 └── another_task_training.ipynb
 ```
 
@@ -18,15 +18,24 @@ as `models/<task>.joblib`. Use the same task name for both files:
 
 | Notebook | Model artifact |
 | --- | --- |
-| `notebooks/student_impact_training.ipynb` | `models/student_impact.joblib` |
+| `notebooks/overall_impact_training.ipynb` | `models/overall_impact.joblib` |
 | `notebooks/another_task_training.ipynb` | `models/another_task.joblib` |
 
 If you are training distinct model variants for the same task, include the
 variant in both names, such as
-`student_impact_random_forest_training.ipynb` and
-`models/student_impact_random_forest.joblib`. Avoid generic names such as
+`overall_impact_random_forest_training.ipynb` and
+`models/overall_impact_random_forest.joblib`. Avoid generic names such as
 `model.pkl`; descriptive, matching names make it clear which notebook produced
 each artifact and help prevent accidentally overwriting a different model.
+
+## Starting a new notebook
+
+Copy [`notebook_template.ipynb`](./notebook_template.ipynb), rename it for its
+purpose, and replace the introduction and placeholder cells. Its first code
+cell locates the repository root from the current directory, imports the
+shared `setup_notebook_environment()` helper, and sets the kernel's working
+directory and import path. It supports starting Jupyter from the repository
+root or from any subfolder under `notebooks/`.
 
 ## Set up Jupyter
 
@@ -66,15 +75,16 @@ by Git. Do not regenerate the files for each model; regenerate them only when
 the dataset or intended split settings change, then use the new files for all
 models being compared.
 
-In every notebook, load the same dataset in its original row order and apply
-the shared indices before any filtering or reordering:
+In every notebook, select the target explicitly, load the dataset in its
+original row order, and apply the shared indices before any filtering or
+reordering:
 
 ```python
-from notebooks.lib.config import DEFAULT_DATASET_NAME
+from notebooks.lib.config import DEFAULT_DATASET_NAME, DEFAULT_TARGET
 from notebooks.lib.data_loading import load_dataset
 from notebooks.lib.splitting import get_train_test_split
 
-X, y = load_dataset(DEFAULT_DATASET_NAME)
+X, y = load_dataset(DEFAULT_DATASET_NAME, target=DEFAULT_TARGET)
 X_train, X_test, y_train, y_test = get_train_test_split(X, y)
 ```
 
@@ -106,13 +116,13 @@ For each model:
    ```
 
    The helper fits a `LabelEncoder` to the known labels in
-   `TARGET_ORDER`, so the mapping is consistent across splits. A
-   `LabelEncoder` sorts its `classes_`; `TARGET_ORDER` does not determine the
-   integer order. Keep the fitted encoder with the model artifact, decode
-   predicted labels with `inverse_transform`, and use `target_encoder.classes_`
-   to interpret probability columns. Do not assume a separate hard-coded
-   order. The API must also load and apply this encoder when serving a model
-   trained with encoded targets.
+   `DEFAULT_TARGET_ORDER`, so the mapping is consistent across splits. A
+   `LabelEncoder` sorts its `classes_`; `DEFAULT_TARGET_ORDER` does not
+   determine the integer order. The API-bound artifact must return original
+   string labels from `predict()`. Prefer training directly on string labels;
+   if encoding is necessary, package decoding into the exported inference
+   artifact. The API only calls the artifact's `predict()` and does not apply
+   training-time encoders.
 3. Use the shared train/test split before fitting any transformations. Use
    stratification for classification when appropriate, and report suitable
    metrics such as per-class precision/recall, F1, and a confusion matrix.
@@ -160,14 +170,14 @@ For each model:
    for evaluation and inference so transformations are learned only from
    training data and applied consistently.
 5. Save the complete fitted pipeline to `models/` using the matching name
-   described above. For `student_impact_training.ipynb`, save it as
-   `models/student_impact.joblib`:
+   described above. For `overall_impact_training.ipynb`, save it as
+   `models/overall_impact.joblib`:
 
    ```python
    from pathlib import Path
    import joblib
 
-   output_path = Path("models/student_impact.joblib")
+   output_path = Path("models/overall_impact.joblib")
    output_path.parent.mkdir(parents=True, exist_ok=True)
    joblib.dump(model_pipeline, output_path)
    ```
@@ -191,15 +201,21 @@ endpoint schemas in `app/schemas/`, add a router in `app/routers/`, and include
 the router in `app/main.py`. Give each model its own configurable artifact path
 and document the environment variable used by the deployment.
 
-The existing student-impact service reads `STUDENT_IMPACT_MODEL_PATH`, falling
-back to `MODEL_PATH` and then `models/model.pkl`. To serve the artifact created
-by `student_impact_training.ipynb`, point the service at its matching filename:
+The API only loads pre-trained artifacts and performs inference; it does not
+train models or fit preprocessing. Configure each target's artifact path with
+its own environment variable:
 
 ```bash
-STUDENT_IMPACT_MODEL_PATH=models/student_impact.joblib \
-  uvicorn app.main:app --reload --port 8000
+export OVERALL_IMPACT_MODEL_PATH=models/overall_impact.joblib
+export PERCEIVED_STRESS_MODEL_PATH=models/perceived_stress_score.joblib
+export MENTAL_HEALTH_MODEL_PATH=models/mental_health_index.joblib
+export ACADEMIC_PERFORMANCE_MODEL_PATH=models/academic_performance_gpa.joblib
+uvicorn app.main:app --reload --port 8000
 ```
 
-For deployment, set the same environment variable in the runtime environment.
-Keep the training and serving scikit-learn versions compatible when serializing
-and loading models.
+Set these variables in the runtime environment when deploying. Each artifact
+must include its fitted preprocessing and estimator. Keep training and serving
+scikit-learn versions compatible when serializing and loading models. The
+corresponding endpoints are `/predict/overall-impact`,
+`/predict/perceived-stress`, `/predict/mental-health`, and
+`/predict/academic-performance`.

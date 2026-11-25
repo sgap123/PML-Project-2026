@@ -1,24 +1,39 @@
-from pathlib import Path
 import pandas as pd
 
 from notebooks.lib.config import (
-    TARGET,
-    ID_COLUMN,
+    INPUT_FEATURES,
+    TARGETS,
     DATA_DIR,
 )
 
 
-def load_dataset(name):
+def load_raw_dataset(name: str) -> pd.DataFrame:
+    """Load a CSV with normalized column names, preserving all columns."""
     df = pd.read_csv(DATA_DIR / name)
-
     df.columns = (
         df.columns.str.strip()
         .str.lower()
         .str.replace(" ", "_")
     )
+    return df
 
-    y = df.pop(TARGET) if TARGET in df.columns else None
 
-    df = df.drop(columns=[ID_COLUMN], errors="ignore")
+def load_dataset(name: str, target: str) -> tuple[pd.DataFrame, pd.Series]:
+    """Load one target and only the configured input features from a CSV."""
+    df = load_raw_dataset(name)
 
-    return df, y
+    if target not in TARGETS:
+        raise ValueError(f"Unknown target {target!r}; expected one of {TARGETS}.")
+
+    if target not in df.columns:
+        raise ValueError(f"Target column {target!r} is missing from {name!r}.")
+
+    missing_features = [
+        feature for feature in INPUT_FEATURES if feature not in df.columns
+    ]
+    if missing_features:
+        raise ValueError(f"Missing input feature columns in {name!r}: {missing_features}")
+
+    X = df.loc[:, INPUT_FEATURES].copy()
+    y = df[target].copy()
+    return X, y
