@@ -20,6 +20,8 @@ X_train = preprocessor.fit_transform(X_train)
 X_test = preprocessor.transform(X_test)
 """
 
+import numpy as np
+
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 from sklearn.impute import SimpleImputer
@@ -27,7 +29,8 @@ from sklearn.preprocessing import (
     StandardScaler,
     OneHotEncoder,
     OrdinalEncoder,
-    PolynomialFeatures
+    PolynomialFeatures,
+    FunctionTransformer,
 )
 
 
@@ -183,6 +186,15 @@ def create_preprocessor(
     boolean_steps = []
 
     if boolean_imputation is not None:
+        boolean_steps.append((
+            "to_object",
+            FunctionTransformer(
+                np.asarray,
+                kw_args={"dtype": object},
+                feature_names_out="one-to-one",
+            )
+        ))
+
         boolean_steps.append((
             "imputer",
             SimpleImputer(
