@@ -4,7 +4,7 @@ import sys
 
 RANDOM_SEED = 42
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 def setup_notebook_environment():

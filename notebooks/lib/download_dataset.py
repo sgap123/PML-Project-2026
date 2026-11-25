@@ -5,7 +5,7 @@ Usage (from the repository root):
     python -m notebooks.lib.download_dataset            # skip if the CSV already exists
     python -m notebooks.lib.download_dataset --force    # re-download and overwrite
 
-The target directory and filename come from notebooks.lib.config
+The target directory and filename come from notebooks.config
 (DATA_DIR and DEFAULT_DATASET_NAME).
 
 Requires Kaggle API credentials: either ~/.kaggle/kaggle.json or the
@@ -16,7 +16,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from notebooks.lib.config import DATA_DIR, DEFAULT_DATASET_NAME
+from notebooks.config import DATA_DIR, DEFAULT_DATASET_NAME
 
 DATASET_SLUG = "harishyadav0506/impact-of-social-media-on-life"
 

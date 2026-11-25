@@ -1,5 +1,5 @@
 from sklearn.preprocessing import LabelEncoder
-from notebooks.lib.config import DEFAULT_TARGET_ORDER
+from notebooks.config import DEFAULT_TARGET_ORDER
 
 
 def encode_target(y):

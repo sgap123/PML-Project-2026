@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
-from notebooks.lib.config import (
+from notebooks.config import (
     DEFAULT_DATASET_NAME,
     DEFAULT_TARGET,
     RANDOM_SEED,

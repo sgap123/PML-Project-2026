@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 from sklearn.preprocessing import OneHotEncoder
 
-from notebooks.lib.config import (
+from notebooks.config import (
     BOOLEAN_FEATURES,
     CATEGORICAL_FEATURES,
     INPUT_FEATURES,

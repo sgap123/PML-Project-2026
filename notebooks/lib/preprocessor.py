@@ -30,7 +30,7 @@ preprocessor = create_preprocessor(
 
 import numpy as np
 
-from notebooks.lib.config import (
+from notebooks.config import (
     BOOLEAN_FEATURES,
     CATEGORICAL_FEATURES,
     NUMERIC_FEATURES,

@@ -5,7 +5,7 @@ import pandas as pd
 from sklearn.base import BaseEstimator, clone
 from sklearn.pipeline import Pipeline
 
-from notebooks.lib.config import INPUT_FEATURES
+from notebooks.config import INPUT_FEATURES
 from notebooks.lib.preprocessor import create_preprocessor
 
 

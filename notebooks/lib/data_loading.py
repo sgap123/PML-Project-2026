@@ -1,6 +1,6 @@
 import pandas as pd
 
-from notebooks.lib.config import (
+from notebooks.config import (
     INPUT_FEATURES,
     TARGETS,
     DATA_DIR,
