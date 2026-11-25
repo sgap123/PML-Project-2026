@@ -1,0 +1,166 @@
+import joblib
+import numpy as np
+import pandas as pd
+import pytest
+from scipy.sparse import csr_matrix
+from sklearn.dummy import DummyClassifier, DummyRegressor
+
+from notebooks.lib.base_model import BaseModel
+from notebooks.config import (
+    BOOLEAN_FEATURES,
+    CATEGORICAL_FEATURES,
+    INPUT_FEATURES,
+    NUMERIC_FEATURES,
+)
+from notebooks.lib.linear_regression import (
+    LinearRegressionEstimator,
+    LinearRegressionModel,
+)
+from notebooks.lib.preprocessor import create_preprocessor
+
+
+class MeanModel(BaseModel):
+    def __init__(self, *, preprocessor=None):
+        super().__init__(
+            estimator=DummyRegressor(strategy="mean"),
+            preprocessor=preprocessor,
+        )
+
+
+def feature_frame(rows=6):
+    values = {
+        feature: np.arange(18, 18 + rows)
+        for feature in NUMERIC_FEATURES
+    }
+    values.update(
+        {
+            feature: [levels[index % len(levels)] for index in range(rows)]
+            for feature, levels in CATEGORICAL_FEATURES.items()
+        }
+    )
+    values.update(
+        {
+            feature: [bool(index % 2) for index in range(rows)]
+            for feature in BOOLEAN_FEATURES
+        }
+    )
+    return pd.DataFrame(values)
+
+
+def default_preprocessor(*, scale_numeric=False):
+    return create_preprocessor(scale_numeric=scale_numeric)
+
+
+def test_base_model_fits_preprocessor_and_exports_predictable_pipeline(tmp_path):
+    X = feature_frame().loc[:, ::-1]
+    y = pd.Series(np.arange(len(X), dtype=float))
+    model = MeanModel().fit(X, y)
+
+    predictions = model.predict(X)
+    assert predictions.shape == (len(X),)
+    fitted_preprocessor = model.to_pipeline().named_steps["preprocessor"]
+    assert fitted_preprocessor.feature_names_in_.tolist() == INPUT_FEATURES
+
+    artifact_path = tmp_path / "model.joblib"
+    joblib.dump(model.to_pipeline(), artifact_path)
+    restored_pipeline = joblib.load(artifact_path)
+    restored_predictions = restored_pipeline.predict(X.loc[:, INPUT_FEATURES])
+    np.testing.assert_allclose(restored_predictions, predictions)
+
+
+def test_base_model_accepts_custom_preprocessor_per_instance():
+    custom_preprocessor = default_preprocessor(scale_numeric=True)
+    first_model = MeanModel(preprocessor=custom_preprocessor)
+    second_model = MeanModel(preprocessor=custom_preprocessor)
+
+    first_preprocessor = first_model._pipeline.named_steps["preprocessor"]
+    second_preprocessor = second_model._pipeline.named_steps["preprocessor"]
+
+    assert first_preprocessor is not custom_preprocessor
+    assert first_preprocessor is not second_preprocessor
+    numeric_pipeline = first_preprocessor.get_params()["transformers"][0][1]
+    assert numeric_pipeline.steps[-1][0] == "scaler"
+
+
+def test_linear_regression_model_uses_custom_preprocessor():
+    X = feature_frame()
+    y = pd.Series(np.arange(len(X), dtype=float))
+    preprocessor = default_preprocessor(scale_numeric=True)
+    model = LinearRegressionModel(
+        preprocessor=preprocessor,
+        fit_intercept=False,
+    )
+    assert isinstance(model, BaseModel)
+    model.fit(X, y)
+
+    assert isinstance(
+        model.to_pipeline().named_steps["estimator"],
+        LinearRegressionEstimator,
+    )
+    assert model.predict(X).shape == (len(X),)
+    numeric_pipeline = model.to_pipeline().named_steps["preprocessor"]
+    numeric_transformer = numeric_pipeline.get_params()["transformers"][0][1]
+    assert numeric_transformer.steps[-1][0] == "scaler"
+
+
+@pytest.mark.parametrize("use_sparse_input", [False, True])
+def test_custom_linear_regression_recovers_coefficients(use_sparse_input):
+    X = np.arange(4, dtype=float).reshape(-1, 1)
+    if use_sparse_input:
+        X = csr_matrix(X)
+    y = np.array([3, 5, 7, 9], dtype=float)
+
+    estimator = LinearRegressionEstimator().fit(X, y)
+
+    np.testing.assert_allclose(estimator.coef_, [2.0], atol=1e-8)
+    assert estimator.intercept_ == pytest.approx(3.0, abs=1e-8)
+    np.testing.assert_allclose(estimator.predict(X), y, atol=1e-8)
+
+
+def test_base_model_rejects_missing_unexpected_and_duplicate_columns():
+    X = feature_frame()
+    model = MeanModel()
+
+    with pytest.raises(ValueError, match="Missing"):
+        model.fit(X.drop(columns=[INPUT_FEATURES[0]]), np.arange(len(X)))
+
+    with pytest.raises(ValueError, match="unexpected"):
+        model.fit(X.assign(overall_impact="Neutral"), np.arange(len(X)))
+
+    duplicate_columns = pd.concat([X, X[[INPUT_FEATURES[0]]]], axis=1)
+    with pytest.raises(ValueError, match="duplicates"):
+        model.fit(duplicate_columns, np.arange(len(X)))
+
+
+def test_base_model_validates_prediction_input_and_requires_fit():
+    X = feature_frame()
+    model = MeanModel()
+
+    with pytest.raises(RuntimeError, match="fit"):
+        model.predict(X)
+
+    model.fit(X, np.arange(len(X)))
+
+    with pytest.raises(ValueError, match="unexpected"):
+        model.predict(X.assign(mental_health_index=50))
+
+
+def test_base_model_requires_dataframe_input():
+    model = MeanModel()
+
+    with pytest.raises(TypeError, match="DataFrame"):
+        model.fit(np.ones((2, len(INPUT_FEATURES))), np.array([0, 1]))
+
+
+def test_predict_proba_is_available_only_when_supported():
+    X = feature_frame()
+    classifier = BaseModel(estimator=DummyClassifier(strategy="prior"))
+    classifier.fit(X, pd.Series(["Negative", "Beneficial"] * 3))
+
+    probabilities = classifier.predict_proba(X)
+
+    assert probabilities.shape == (len(X), 2)
+
+    regressor = MeanModel().fit(X, np.arange(len(X)))
+    with pytest.raises(NotImplementedError, match="predict_proba"):
+        regressor.predict_proba(X)
