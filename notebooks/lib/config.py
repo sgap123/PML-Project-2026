@@ -43,20 +43,13 @@ CONTINUOUS_FEATURES = [
     if f not in DISCRETE_FEATURES
 ]
 
-NOMINAL_FEATURES = {
+CATEGORICAL_FEATURES = {
     "gender": ["Female", "Male", "Non-Binary", "Prefer not to say"],
     "primary_platform": [
         "Instagram", "LinkedIn", "Reddit", "Snapchat",
         "TikTok", "X (Twitter)", "YouTube"
     ],
     "device_type": ["Laptop/PC", "Smartphone", "Tablet"],
-}
-
-BOOLEAN_FEATURES = [
-    "late_night_usage",
-]
-
-ORDINAL_FEATURES = {
     "academic_level": [
         "High School", "Undergraduate", "Postgraduate"
     ],
@@ -64,6 +57,10 @@ ORDINAL_FEATURES = {
         "Never", "Rarely", "Sometimes", "Frequently", "Always"
     ],
 }
+
+BOOLEAN_FEATURES = [
+    "late_night_usage",
+]
 
 DEFAULT_TARGET = "overall_impact"
 
@@ -77,8 +74,7 @@ ID_COLUMN = "student_id"
 
 INPUT_FEATURES = (
     NUMERIC_FEATURES
-    + list(NOMINAL_FEATURES)
-    + list(ORDINAL_FEATURES)
+    + list(CATEGORICAL_FEATURES)
     + BOOLEAN_FEATURES
 )
 

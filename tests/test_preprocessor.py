@@ -2,14 +2,46 @@ import joblib
 import numpy as np
 import pandas as pd
 import pytest
+from sklearn.preprocessing import OneHotEncoder
 
 from notebooks.lib.config import (
     BOOLEAN_FEATURES,
-    NOMINAL_FEATURES,
+    CATEGORICAL_FEATURES,
+    INPUT_FEATURES,
     NUMERIC_FEATURES,
-    ORDINAL_FEATURES,
 )
 from notebooks.lib.preprocessor import create_preprocessor
+
+
+def test_create_preprocessor_defaults_to_configured_input_features():
+    rows = 3
+    values = {feature: [1, 2, 3] for feature in NUMERIC_FEATURES}
+    values.update(
+        {
+            feature: [levels[0], levels[-1], levels[0]]
+            for feature, levels in CATEGORICAL_FEATURES.items()
+        }
+    )
+    values.update(
+        {
+            feature: [False, True, False]
+            for feature in BOOLEAN_FEATURES
+        }
+    )
+    X = pd.DataFrame(values)
+
+    preprocessor = create_preprocessor()
+    transformed = preprocessor.fit_transform(X)
+    categorical_encoder = next(
+        transformer.named_steps["encoder"]
+        for name, transformer, _ in preprocessor.transformers
+        if name == "categorical"
+    )
+
+    assert preprocessor.feature_names_in_.tolist() == INPUT_FEATURES
+    assert isinstance(categorical_encoder, OneHotEncoder)
+    assert transformed.shape[0] == rows
+    assert np.isfinite(transformed).all()
 
 
 @pytest.mark.parametrize(
@@ -27,13 +59,7 @@ def test_default_preprocessor_handles_boolean_input_and_serializes(
     values.update(
         {
             feature: [levels[0], levels[-1], levels[0]]
-            for feature, levels in NOMINAL_FEATURES.items()
-        }
-    )
-    values.update(
-        {
-            feature: [levels[0], levels[-1], levels[0]]
-            for feature, levels in ORDINAL_FEATURES.items()
+            for feature, levels in CATEGORICAL_FEATURES.items()
         }
     )
     values.update(
@@ -46,8 +72,7 @@ def test_default_preprocessor_handles_boolean_input_and_serializes(
 
     preprocessor = create_preprocessor(
         numeric_features=NUMERIC_FEATURES,
-        nominal_features=NOMINAL_FEATURES,
-        ordinal_features=ORDINAL_FEATURES,
+        categorical_features=CATEGORICAL_FEATURES,
         boolean_features=BOOLEAN_FEATURES,
     )
     transformed = preprocessor.fit_transform(X)

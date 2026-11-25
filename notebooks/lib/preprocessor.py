@@ -1,26 +1,40 @@
 """
 Create a customizable preprocessing pipeline for numerical,
-nominal, ordinal, and boolean features.
+categorical, and boolean features.
 
 Supports configurable imputation, encoding, numerical scaling,
 and handling of unknown categories.
 
-Unspecified features are dropped by default.
+By default, uses the configured input feature groups from config.py.
+Features outside the selected groups are dropped. Pass an empty list or
+mapping to omit a default feature group.
 
 Example
 -------
-preprocessor = create_preprocessor(
-    numeric_features=["age", "income"],
-    nominal_features={"gender": ["F", "M"]},
-    ordinal_features={"education": ["low", "medium", "high"]},
-    boolean_features=["is_student"],
-)
+preprocessor = create_preprocessor()
 
 X_train = preprocessor.fit_transform(X_train)
 X_test = preprocessor.transform(X_test)
+
+To customize the feature groups, pass them explicitly:
+
+preprocessor = create_preprocessor(
+    numeric_features=["age", "income"],
+    categorical_features={
+        "gender": ["F", "M"],
+        "education": ["low", "medium", "high"],
+    },
+    boolean_features=["is_student"],
+)
 """
 
 import numpy as np
+
+from notebooks.lib.config import (
+    BOOLEAN_FEATURES,
+    CATEGORICAL_FEATURES,
+    NUMERIC_FEATURES,
+)
 
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
@@ -37,21 +51,18 @@ from sklearn.preprocessing import (
 def create_preprocessor(
     *,
     # Features
-    numeric_features,
-    nominal_features,
-    ordinal_features,
-    boolean_features,
+    numeric_features=NUMERIC_FEATURES,
+    categorical_features=CATEGORICAL_FEATURES,
+    boolean_features=BOOLEAN_FEATURES,
 
     # Encoding
-    one_hot_nominal=True,
-    one_hot_ordinal=True,
+    one_hot_categorical=True,
     boolean_encoding="ordinal",
     drop_first=True,
 
     # Imputation
     numeric_imputation="median",
-    nominal_imputation="most_frequent",
-    ordinal_imputation="most_frequent",
+    categorical_imputation="most_frequent",
     boolean_imputation="most_frequent",
 
     # Scaling
@@ -66,8 +77,8 @@ def create_preprocessor(
 
     # Unspecified features
     remainder="drop",
-):
 
+):
     transformers = []
 
 
@@ -107,76 +118,35 @@ def create_preprocessor(
         ))
 
     # ---------------------------------------------------------
-    # Nominal features
+    # Categorical features
     # ---------------------------------------------------------
 
-    nominal_steps = []
+    categorical_steps = []
 
-    if nominal_imputation is not None:
-        nominal_steps.append((
+    if categorical_imputation is not None:
+        categorical_steps.append((
             "imputer",
             SimpleImputer(
-                strategy=nominal_imputation,
+                strategy=categorical_imputation,
                 keep_empty_features=True,
             )
         ))
 
-    if one_hot_nominal:
-        nominal_steps.append((
+    if one_hot_categorical:
+        categorical_steps.append((
             "encoder",
             OneHotEncoder(
-                categories=list(nominal_features.values()),
+                categories=list(categorical_features.values()),
                 drop="first" if drop_first else None,
                 handle_unknown=handle_unknown,
             )
         ))
 
-    if nominal_steps:
+    if categorical_features and categorical_steps:
         transformers.append((
-            "nominal",
-            Pipeline(nominal_steps),
-            list(nominal_features)
-        ))
-
-    # ---------------------------------------------------------
-    # Ordinal features
-    # ---------------------------------------------------------
-
-    ordinal_steps = []
-
-    if ordinal_imputation is not None:
-        ordinal_steps.append((
-            "imputer",
-            SimpleImputer(
-                strategy=ordinal_imputation,
-                keep_empty_features=True,
-            )
-        ))
-
-    if one_hot_ordinal:
-        ordinal_steps.append((
-            "encoder",
-            OneHotEncoder(
-                categories=list(ordinal_features.values()),
-                drop="first" if drop_first else None,
-                handle_unknown=handle_unknown,
-            )
-        ))
-    else:
-        ordinal_steps.append((
-            "encoder",
-            OrdinalEncoder(
-                categories=list(ordinal_features.values()),
-                handle_unknown="use_encoded_value",
-                unknown_value=-1,
-            )
-        ))
-
-    if ordinal_steps:
-        transformers.append((
-            "ordinal",
-            Pipeline(ordinal_steps),
-            list(ordinal_features)
+            "categorical",
+            Pipeline(categorical_steps),
+            list(categorical_features)
         ))
 
     # ---------------------------------------------------------
