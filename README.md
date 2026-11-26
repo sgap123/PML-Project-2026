@@ -1,6 +1,19 @@
-# FastAPI Machine Learning Service Template
+# Social Media Impact Modeling Project
 
-A production-ready template for containerizing and serving Machine Learning models using **FastAPI**, **Pydantic (v2)**, and **Docker**.
+This project contains a shared data-preparation and model-training workflow for
+four targets: `overall_impact`, `perceived_stress_score`,
+`mental_health_index`, and `academic_performance_gpa`. See
+[data/README.md](./data/README.md) to prepare the local dataset and shared split,
+and [notebooks/README.md](./notebooks/README.md) for model development.
+
+> **API status:** `app/` has not been updated for the current four-target
+> configuration. It still exposes the legacy single-target `/predict` route
+> and request schema. The three regression targets are currently represented
+> as request fields there, although they are targets—not input features—in
+> `notebooks/config.py`. Do not treat the current API as serving the four
+> notebook models; the legacy pipeline defaults to `models/model.pkl`, not
+> the target-specific training artifacts. See [TODO.md](./TODO.md) for the
+> required API migration.
 
 ## 🚀 Quick Start with Devcontainers
 
@@ -30,38 +43,32 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### 3. Train and place the model artifacts
+### 3. Prepare the data and train models
 
-Training notebooks belong in `notebooks/`; see
-[notebooks/README.md](./notebooks/README.md) for setup, training, evaluation,
-and artifact-export instructions. Training and artifact creation happen
-outside the API. Export one complete, fitted preprocessing-and-model artifact
-for each target, then place the artifacts in `models/`:
+Follow [data/README.md](./data/README.md) to download the dataset and generate
+the shared split indices. Model notebooks and artifact-export instructions
+are in [notebooks/README.md](./notebooks/README.md).
 
-| Target | Default artifact | Environment variable |
-| --- | --- | --- |
-| Overall impact | `models/overall_impact/model.joblib` | `OVERALL_IMPACT_MODEL_PATH` |
-| Perceived stress | `models/perceived_stress_score/model.joblib` | `PERCEIVED_STRESS_MODEL_PATH` |
-| Mental health | `models/mental_health_index/model.joblib` | `MENTAL_HEALTH_MODEL_PATH` |
-| Academic performance | `models/academic_performance_gpa/model.joblib` | `ACADEMIC_PERFORMANCE_MODEL_PATH` |
+### 4. Current API (legacy single-target)
 
-The API only loads these pre-trained artifacts and runs inference; it does not
-load training data, fit preprocessing, or train models.
-
-### 4. Run the Development Server
+The following command starts the existing API, but it does **not** serve the
+four targets listed above:
 
 ```bash
 uvicorn app.main:app --reload --port 8000
 ```
 
-Access the interactive API documentation at: **`http://localhost:8000/docs`**
-The service is ready only when all four artifacts load successfully.
+The existing route and schema are documented at **`http://localhost:8000/docs`**.
+The API pipelines, registry, request/response schemas, routes, artifact
+configuration, and readiness checks all need to be updated before the four
+notebook models can be served.
 
 ---
 
-## 🐳 Docker Deployment (Production)
+## 🐳 Docker
 
-The production configuration uses a **multi-stage Docker build** to keep the runtime image as lightweight and secure as possible by eliminating compiler dependencies.
+The Docker image packages the current app. It is not yet a deployment path for
+the four-target modeling workflow; complete the API migration first.
 
 ### Build the Image
 
@@ -80,49 +87,12 @@ docker run -d \
 
 ---
 
-## 🧪 Testing the API
-
-Use the health check to verify all four models loaded, or send an inference
-request to one of the target-specific endpoints.
-
-Install the test dependencies and run the test suite:
+## 🧪 Tests
 
 ```bash
-pip install -r requirements-dev.txt
+pip install pytest httpx
 python -m pytest
 ```
-
-### Health Check
-
-```bash
-curl -X GET http://localhost:8000/health
-```
-
-**Response:** `{"status": "healthy"}`
-
-### Model Inference
-
-```bash
-curl -X POST http://localhost:8000/predict/overall-impact \
-  -H "Content-Type: application/json" \
-  -d '{
-    "age": 20,
-    "daily_usage_hours": 3.5,
-    "weekend_extra_hours": 2.0,
-    "sleep_duration_hours": 6.5,
-    "sleep_quality_score": 3,
-    "gender": "Female",
-    "primary_platform": "Instagram",
-    "device_type": "Smartphone",
-    "academic_level": "Undergraduate",
-    "social_comparison_frequency": "Sometimes",
-    "late_night_usage": true
-  }'
-```
-
-The other endpoints use the same request fields:
-`/predict/perceived-stress`, `/predict/mental-health`, and
-`/predict/academic-performance`.
 
 ---
 
@@ -133,31 +103,32 @@ The other endpoints use the same request fields:
 │   └── devcontainer.json # VS Code Devcontainer configuration
 ├── app/
 │   ├── __init__.py
-│   ├── main.py                 # FastAPI application setup and model lifespan
+│   ├── main.py                 # Legacy single-target FastAPI application
 │   ├── pipelines/
-│   │   ├── __init__.py         # Inference pipelines registered for startup and health
-│   │   ├── base.py             # Shared pre-trained artifact loading
-│   │   ├── regression.py       # Regression inference
-│   │   └── student_impact.py   # Classification inference
+│   │   ├── __init__.py
+│   │   └── student_impact.py   # Legacy student-impact inference
 │   ├── routers/
 │   │   ├── health.py           # /health endpoint
-│   │   └── predictions.py      # Target-specific prediction endpoints
+│   │   └── predictions.py      # Legacy /predict endpoint
 │   └── schemas/
-│       └── prediction.py       # Shared request and task-specific responses
+│       └── prediction.py       # Legacy request/response schema
 ├── notebooks/
-│   └── README.md               # Notebook setup, training, and serving guide
+│   ├── config.py               # Current input and target definitions
+│   ├── README.md               # Notebook setup and model-development guide
+│   └── lib/
+│       ├── data/               # Dataset loading, download, and split helpers
+│       ├── models/
+│       │   ├── classification/
+│       │   └── regression/
+│       └── preprocessing.py
 ├── data/                       # Local datasets (not committed or included in Docker)
-├── models/
-│   ├── overall_impact/         # Overall-impact artifact
-│   ├── perceived_stress_score/ # Perceived-stress artifact
-│   ├── mental_health_index/    # Mental-health artifact
-│   └── academic_performance_gpa/ # Academic-performance artifact
-├── Dockerfile           # Multi-stage production build script
-├── requirements.txt     # Locked production dependencies
-└── README.md            # Service documentation
+├── models/                     # Local model artifacts
+├── Dockerfile                 # Docker build configuration
+├── requirements.txt           # Python dependencies
+└── README.md                  # Project guide
 ```
 
-Each prediction route calls its matching inference pipeline from
-`app/pipelines/`. Register every instance in `PIPELINES` so it is loaded at
-startup and included in the readiness check. Configure each model artifact
-independently with its target-specific environment variable.
+The four-target training code is separate from the current `app/` API. Update
+the API pipeline registry, input contract, routes, output schemas, artifact
+paths, health/readiness behavior, and corresponding docs/tests before using it
+to serve these models.

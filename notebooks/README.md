@@ -220,10 +220,10 @@ sparse preprocessor output is converted to dense for the calculation.
 ## Artifacts and serving
 
 Use `model.save(path)` to save the complete fitted pipeline—not just the
-estimator. It creates the parent directory if needed. Use the API's expected
-artifact path:
+estimator. It creates the parent directory if needed. The following is the
+recommended local artifact layout:
 
-| Target | Artifact |
+| Target | Training artifact |
 | --- | --- |
 | `overall_impact` | `models/overall_impact/model.joblib` |
 | `mental_health_index` | `models/mental_health_index/model.joblib` |
@@ -239,9 +239,12 @@ artifact_path = Path("models") / target / "model.joblib"
 model.save(artifact_path)
 ```
 
-The API only loads fitted artifacts and performs inference; it does not train
-models or fit preprocessing. Serialized joblib files can execute code when
-loaded, so load only artifacts from trusted sources.
+These paths are **not currently consumed by `app/`**. The API still has its
+legacy single-target schema and pipeline and must be migrated before the
+four-target artifacts can be served; see the project
+[`TODO.md`](../TODO.md). The API does not train models or fit preprocessing.
+Serialized joblib files can execute code when loaded, so load only artifacts
+from trusted sources.
 
 ## Jupyter setup
 
