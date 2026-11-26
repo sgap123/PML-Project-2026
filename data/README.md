@@ -52,10 +52,10 @@ Run either command from the project root. Both save `data/Social_media_impact_on
 
 #### Option A: download script
 
-The script lives at `notebooks/lib/download_dataset.py`. Run it as a module so that it can import `notebooks.config`:
+The script lives at `notebooks/lib/data/download.py`. Run it as a module so that it can import `notebooks.config`:
 
 ```bash
-python -m notebooks.lib.download_dataset
+python -m notebooks.lib.data.download
 ```
 
 The download folder and filename come from `DATA_DIR` and `DEFAULT_DATASET_NAME` in `notebooks/config.py`; change them there rather than in the script.
@@ -63,7 +63,7 @@ The download folder and filename come from `DATA_DIR` and `DEFAULT_DATASET_NAME`
 The script skips the download if the CSV is already present. To download it again and overwrite the existing file, add `--force`:
 
 ```bash
-python -m notebooks.lib.download_dataset --force
+python -m notebooks.lib.data.download --force
 ```
 
 #### Option B: Kaggle CLI

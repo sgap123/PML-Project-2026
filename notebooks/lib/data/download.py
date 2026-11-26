@@ -2,8 +2,8 @@
 
 Usage (from the repository root):
 
-    python -m notebooks.lib.download_dataset            # skip if the CSV already exists
-    python -m notebooks.lib.download_dataset --force    # re-download and overwrite
+    python -m notebooks.lib.data.download            # skip if the CSV already exists
+    python -m notebooks.lib.data.download --force    # re-download and overwrite
 
 The target directory and filename come from notebooks.config
 (DATA_DIR and DEFAULT_DATASET_NAME).

@@ -1,26 +1,37 @@
-from typing import Any, Self, final
+from pathlib import Path
+from typing import Any, ClassVar, Self, final
 
+import joblib
 import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator, clone
 from sklearn.pipeline import Pipeline
 
 from notebooks.config import INPUT_FEATURES
-from notebooks.lib.preprocessor import create_preprocessor
+from notebooks.lib.preprocessing import create_preprocessor
 
 
 class BaseModel:
     """Shared fit/predict template for preprocessing-aware model wrappers.
 
-    Subclasses should not override its public methods.
+    Subclasses can configure a class-level estimator. They should not override
+    its public methods.
     """
+
+    estimator: ClassVar[BaseEstimator | None] = None
 
     def __init__(
         self,
         *,
-        estimator: BaseEstimator,
+        estimator: BaseEstimator | None = None,
         preprocessor: BaseEstimator | None = None,
     ) -> None:
+        if estimator is None:
+            estimator = self.estimator
+        if estimator is None:
+            raise TypeError(
+                "Provide estimator=... or define an estimator on the subclass."
+            )
         if not callable(getattr(estimator, "fit", None)):
             raise TypeError("estimator must provide fit().")
         if not callable(getattr(estimator, "predict", None)):
@@ -97,3 +108,12 @@ class BaseModel:
         """Return the fitted preprocessing-and-estimator pipeline for export."""
         self._require_fitted()
         return self._pipeline
+
+    @final
+    def save(self, path: str | Path) -> Path:
+        """Save the fitted preprocessing-and-estimator pipeline to disk."""
+        pipeline = self.to_pipeline()
+        artifact_path = Path(path)
+        artifact_path.parent.mkdir(parents=True, exist_ok=True)
+        joblib.dump(pipeline, artifact_path)
+        return artifact_path

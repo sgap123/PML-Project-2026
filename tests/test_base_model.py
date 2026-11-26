@@ -5,26 +5,25 @@ import pytest
 from scipy.sparse import csr_matrix
 from sklearn.dummy import DummyClassifier, DummyRegressor
 
-from notebooks.lib.base_model import BaseModel
+from notebooks.lib.models.base import BaseModel
 from notebooks.config import (
     BOOLEAN_FEATURES,
     CATEGORICAL_FEATURES,
     INPUT_FEATURES,
     NUMERIC_FEATURES,
 )
-from notebooks.lib.linear_regression import (
+from notebooks.lib.models.regression.linear_regression import (
     LinearRegressionEstimator,
     LinearRegressionModel,
 )
-from notebooks.lib.preprocessor import create_preprocessor
+from notebooks.lib.preprocessing import create_preprocessor
+from notebooks.lib.models.classification.random_forest import (
+    RandomForestClassifierModel,
+)
 
 
 class MeanModel(BaseModel):
-    def __init__(self, *, preprocessor=None):
-        super().__init__(
-            estimator=DummyRegressor(strategy="mean"),
-            preprocessor=preprocessor,
-        )
+    estimator = DummyRegressor(strategy="mean")
 
 
 def feature_frame(rows=6):
@@ -54,15 +53,19 @@ def default_preprocessor(*, scale_numeric=False):
 def test_base_model_fits_preprocessor_and_exports_predictable_pipeline(tmp_path):
     X = feature_frame().loc[:, ::-1]
     y = pd.Series(np.arange(len(X), dtype=float))
-    model = MeanModel().fit(X, y)
+    model = MeanModel()
+
+    with pytest.raises(RuntimeError, match="fit"):
+        model.save(tmp_path / "artifacts" / "model.joblib")
+
+    model.fit(X, y)
 
     predictions = model.predict(X)
     assert predictions.shape == (len(X),)
     fitted_preprocessor = model.to_pipeline().named_steps["preprocessor"]
     assert fitted_preprocessor.feature_names_in_.tolist() == INPUT_FEATURES
 
-    artifact_path = tmp_path / "model.joblib"
-    joblib.dump(model.to_pipeline(), artifact_path)
+    artifact_path = model.save(tmp_path / "artifacts" / "model.joblib")
     restored_pipeline = joblib.load(artifact_path)
     restored_predictions = restored_pipeline.predict(X.loc[:, INPUT_FEATURES])
     np.testing.assert_allclose(restored_predictions, predictions)
@@ -82,13 +85,40 @@ def test_base_model_accepts_custom_preprocessor_per_instance():
     assert numeric_pipeline.steps[-1][0] == "scaler"
 
 
+def test_base_model_clones_class_level_estimator_per_instance():
+    first_model = MeanModel()
+    second_model = MeanModel()
+
+    first_estimator = first_model._pipeline.named_steps["estimator"]
+    second_estimator = second_model._pipeline.named_steps["estimator"]
+
+    assert first_estimator is not MeanModel.estimator
+    assert first_estimator is not second_estimator
+
+
+def test_base_model_requires_estimator():
+    with pytest.raises(TypeError, match="define an estimator"):
+        BaseModel()
+
+
+def test_linear_regression_model_uses_its_class_level_estimator():
+    X = feature_frame()
+    model = LinearRegressionModel().fit(X, np.arange(len(X), dtype=float))
+
+    assert model.predict(X).shape == (len(X),)
+    assert isinstance(
+        model.to_pipeline().named_steps["estimator"],
+        LinearRegressionEstimator,
+    )
+
+
 def test_linear_regression_model_uses_custom_preprocessor():
     X = feature_frame()
     y = pd.Series(np.arange(len(X), dtype=float))
     preprocessor = default_preprocessor(scale_numeric=True)
     model = LinearRegressionModel(
+        estimator=LinearRegressionEstimator(fit_intercept=False),
         preprocessor=preprocessor,
-        fit_intercept=False,
     )
     assert isinstance(model, BaseModel)
     model.fit(X, y)
@@ -101,6 +131,19 @@ def test_linear_regression_model_uses_custom_preprocessor():
     numeric_pipeline = model.to_pipeline().named_steps["preprocessor"]
     numeric_transformer = numeric_pipeline.get_params()["transformers"][0][1]
     assert numeric_transformer.steps[-1][0] == "scaler"
+
+
+def test_random_forest_classifier_model_predicts_labels_and_probabilities():
+    X = feature_frame()
+    y = pd.Series(["Negative", "Neutral", "Beneficial"] * 2)
+    model = RandomForestClassifierModel().fit(X, y)
+
+    predictions = model.predict(X)
+    probabilities = model.predict_proba(X)
+
+    assert predictions.shape == (len(X),)
+    assert probabilities.shape == (len(X), 3)
+    np.testing.assert_allclose(probabilities.sum(axis=1), 1.0)
 
 
 @pytest.mark.parametrize("use_sparse_input", [False, True])

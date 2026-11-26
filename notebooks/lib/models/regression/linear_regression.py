@@ -5,7 +5,7 @@ from scipy import sparse
 from sklearn.base import BaseEstimator, RegressorMixin
 from sklearn.utils.validation import check_array, check_is_fitted, check_X_y
 
-from notebooks.lib.base_model import BaseModel
+from notebooks.lib.models.base import BaseModel
 
 
 class LinearRegressionEstimator(RegressorMixin, BaseEstimator):
@@ -60,13 +60,4 @@ class LinearRegressionEstimator(RegressorMixin, BaseEstimator):
 class LinearRegressionModel(BaseModel):
     """Custom linear regression with shared preprocessing and feature checks."""
 
-    def __init__(
-        self,
-        *,
-        preprocessor: BaseEstimator | None = None,
-        fit_intercept: bool = True,
-    ) -> None:
-        super().__init__(
-            estimator=LinearRegressionEstimator(fit_intercept=fit_intercept),
-            preprocessor=preprocessor,
-        )
+    estimator = LinearRegressionEstimator()

@@ -10,7 +10,7 @@ from notebooks.config import (
     INPUT_FEATURES,
     NUMERIC_FEATURES,
 )
-from notebooks.lib.preprocessor import create_preprocessor
+from notebooks.lib.preprocessing import create_preprocessor
 
 
 def test_create_preprocessor_defaults_to_configured_input_features():

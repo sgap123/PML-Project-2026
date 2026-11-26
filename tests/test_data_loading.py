@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from notebooks.lib import data_loading
+from notebooks.lib.data import loading as data_loading
 from notebooks.config import ID_COLUMN, INPUT_FEATURES, NUMERIC_FEATURES, TARGETS
 
 

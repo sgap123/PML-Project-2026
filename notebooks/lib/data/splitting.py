@@ -7,7 +7,7 @@ from notebooks.config import (
     RANDOM_SEED,
     SPLIT_DIR,
 )
-from notebooks.lib.data_loading import load_dataset
+from notebooks.lib.data.loading import load_dataset
 
 
 def generate_split(
