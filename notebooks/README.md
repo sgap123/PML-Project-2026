@@ -29,6 +29,9 @@ notebooks/
 Put each model notebook in the folder for its target. Name notebooks for the
 model or experiment, for example `linear_regression_training.ipynb`. Do not
 copy the dataset or shared estimator implementations into target folders.
+[`overall_impact/random_forest_training.ipynb`](./overall_impact/random_forest_training.ipynb)
+is a concise example of importing a library model, passing estimator
+parameters, fitting it, and making predictions.
 
 ## One dataset and one shared split
 
