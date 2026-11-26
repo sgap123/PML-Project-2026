@@ -14,7 +14,13 @@ notebooks/
 ├── academic_performance_gpa/        # Regression notebooks
 ├── perceived_stress_score/          # Regression notebooks
 ├── config.py                         # Shared paths, features, and targets
-├── lib/                              # Shared loading, preprocessing, models
+├── lib/
+│   ├── data/                         # Loading, downloading, and splitting
+│   ├── models/
+│   │   ├── classification/           # Classifiers and classification starter
+│   │   ├── regression/               # Regressors and regression starter
+│   │   └── base.py
+│   └── preprocessing.py
 ├── notebook_template.ipynb
 ├── student_impact_EDA.ipynb         # Exploratory analysis only
 └── README.md
@@ -34,7 +40,7 @@ CSV in each notebook. Dataset files are not tracked; see
 Generate the shared 80/20 split once from the repository root:
 
 ```bash
-python -m notebooks.lib.splitting
+python -m notebooks.lib.data.splitting
 ```
 
 The split is stratified by `overall_impact` and saved as row indices in
@@ -48,8 +54,8 @@ saved indices:
 
 ```python
 from notebooks.config import DEFAULT_DATASET_NAME
-from notebooks.lib.data_loading import load_dataset
-from notebooks.lib.splitting import get_train_test_split
+from notebooks.lib.data.loading import load_dataset
+from notebooks.lib.data.splitting import get_train_test_split
 
 target = "mental_health_index"  # Set to the target for this folder.
 X, y = load_dataset(DEFAULT_DATASET_NAME, target=target)
@@ -69,9 +75,11 @@ dataset properties; that work belongs in the EDA notebook.
    notebook folder.
 2. Set the target explicitly and load/split it as above. Do not create another
    train/test split or alter the row order.
-3. Use a shared estimator from `notebooks.lib` where it fits. Every estimator
-   should use [`BaseModel`](./lib/base_model.py) so preprocessing, input
-   validation, `fit()`, and `predict()` follow the same interface.
+3. Use a shared estimator from `notebooks.lib` where it fits. Keep the
+   algorithm in a pure estimator class, then wrap it in an `XXXModel` subclass
+   of [`BaseModel`](./lib/models/base.py). The estimator handles already-
+   preprocessed features; `BaseModel` handles preprocessing, input validation,
+   fitting, prediction, and saving.
 4. Fit only on the training rows and evaluate once on the held-out test rows.
    For `overall_impact`, report appropriate classification metrics such as
    per-class precision/recall, macro F1, and a confusion matrix. For numerical
@@ -80,43 +88,130 @@ dataset properties; that work belongs in the EDA notebook.
    artifact path in `models/`. Record the estimator, target, shared split,
    metrics, and artifact path in the notebook.
 
-## Shared estimator implementations
+## Building models with `BaseModel`
 
-Put reusable estimator classes and modeling utilities in `notebooks/lib/`,
-not in individual target notebooks. A target notebook should configure and
-train an estimator, not reimplement it.
+Put reusable estimators and model wrappers in `notebooks/lib/`, not in
+individual target notebooks. A model has two distinct classes with separate
+responsibilities:
 
-For example, [`LinearRegressionModel`](./lib/linear_regression.py) can be shared by all three
-numerical targets: `mental_health_index`, `academic_performance_gpa`, and
-`perceived_stress_score`. Each target notebook creates and fits its own model
-instance with the same estimator implementation and the target-specific `y`.
-Add other reusable estimators to `notebooks/lib/` when they are needed by
-multiple notebooks.
+1. **Pure estimator (`XXXEstimator`)** implements the learning algorithm. Its
+   `fit(X, y)` and `predict(X)` methods work on the already-transformed feature
+   matrix. It does **not** impute missing values, encode categories, scale
+   features, or validate the raw input columns.
+2. **Model wrapper (`XXXModel`)** subclasses `BaseModel` and declares an
+   estimator instance as a class attribute. `BaseModel` adds the default
+   preprocessor and raw-input validation, then fits and predicts through the
+   combined pipeline. It clones the estimator and preprocessor for every model
+   instance.
 
-`LinearRegressionModel` subclasses `BaseModel`, so it uses
-`create_preprocessor()` automatically when no preprocessor is supplied. The
-default preprocessor uses the configured feature groups, imputes numeric and
-categorical values, one-hot encodes categorical inputs, ordinal-encodes
-boolean inputs, and does not scale numeric features.
+Start from [`template_reg_model.py`](./lib/models/regression/template_reg_model.py)
+or [`template_clas_model.py`](./lib/models/classification/template_clas_model.py)
+for the corresponding task. Each file contains both parts: a pure estimator class whose `fit()` and
+`predict()` implement the algorithm, and an `XXXModel(BaseModel)` wrapper that
+adds preprocessing and raw-input validation. Fill in the estimator's
+`NotImplementedError` sections, then rename the estimator and wrapper to
+identify your algorithm or target. The classification template also includes
+`predict_proba()`; implement it if you want probability predictions, or remove
+it if the classifier does not support probabilities.
 
-To customize preprocessing for one model instance, create a preprocessor with
-the desired options and pass it to that instance:
+The project’s from-scratch example is
+[`LinearRegressionEstimator` and `LinearRegressionModel`](./lib/models/regression/linear_regression.py).
+`LinearRegressionEstimator` contains only the regression algorithm;
+`LinearRegressionModel` connects it to `BaseModel`:
 
 ```python
-from notebooks.lib.linear_regression import LinearRegressionModel
-from notebooks.lib.preprocessor import create_preprocessor
-
-# Default feature groups and preprocessing.
-default_model = LinearRegressionModel()
-default_model.fit(X_train, y_train)
-y_pred_default = default_model.predict(X_test)
-
-# Same estimator, with numeric scaling enabled for this instance.
-custom_preprocessor = create_preprocessor(scale_numeric=True)
-custom_model = LinearRegressionModel(preprocessor=custom_preprocessor)
-custom_model.fit(X_train, y_train)
-y_pred_custom = custom_model.predict(X_test)
+class LinearRegressionModel(BaseModel):
+    estimator = LinearRegressionEstimator()
 ```
+
+See [`linear_regression.py`](./lib/models/regression/linear_regression.py) for the complete
+estimator implementation. This separation is important: do not put the
+`ColumnTransformer` or other preprocessing inside `XXXEstimator`, because
+`BaseModel` owns and fits preprocessing as part of the full pipeline.
+
+### Use a model with the default preprocessor
+
+The default preprocessor uses the configured input features, imputes numeric
+and categorical values, one-hot encodes categorical inputs, ordinal-encodes
+boolean inputs, and does not scale numeric features. Usually, just create the
+model and fit it on the training split:
+
+```python
+from notebooks.lib.models.regression.linear_regression import LinearRegressionModel
+
+model = LinearRegressionModel()
+model.fit(X_train, y_train)
+y_pred = model.predict(X_test)
+```
+
+[`RandomForestClassifierModel`](./lib/models/classification/random_forest.py) is a
+reusable classification example built with scikit-learn. Its class-level
+estimator uses a fixed random seed; the inherited constructor needs no
+`__init__` boilerplate:
+
+```python
+from notebooks.lib.models.classification.random_forest import (
+    RandomForestClassifierModel,
+)
+
+model = RandomForestClassifierModel()
+model.fit(X_train, y_train)
+y_pred = model.predict(X_test)
+```
+
+If the estimator supports `predict_proba()`, the wrapper exposes it as well.
+Probability columns correspond to the fitted estimator’s class order:
+
+```python
+probability_by_class = dict(
+    zip(
+        model.to_pipeline().classes_,
+        model.predict_proba(X_test)[0],
+    )
+)
+```
+
+### Customize preprocessing for one model instance
+
+Preprocessor customization is optional and should be uncommon. Every
+`XXXModel` instance can receive its own preprocessor. For example, these two
+instances use the same estimator class but different preprocessing settings;
+one instance’s fitted preprocessing does not affect the other:
+
+```python
+from notebooks.lib.models.regression.linear_regression import LinearRegressionModel
+from notebooks.lib.preprocessing import create_preprocessor
+
+default_model = LinearRegressionModel()
+scaled_model = LinearRegressionModel(
+    preprocessor=create_preprocessor(scale_numeric=True)
+)
+
+default_model.fit(X_train, y_train)
+scaled_model.fit(X_train, y_train)
+
+default_predictions = default_model.predict(X_test)
+scaled_predictions = scaled_model.predict(X_test)
+```
+
+You can also override the estimator for a single instance while keeping the
+same wrapper and preprocessing behavior:
+
+```python
+from notebooks.lib.models.regression.linear_regression import (
+    LinearRegressionEstimator,
+    LinearRegressionModel,
+)
+
+no_intercept_model = LinearRegressionModel(
+    estimator=LinearRegressionEstimator(fit_intercept=False)
+)
+no_intercept_model.fit(X_train, y_train)
+```
+
+`BaseModel` can also be constructed directly with `estimator=...` for a
+one-off model. Prefer a named `XXXModel` subclass when the estimator
+configuration is reused or should be clear in the notebook.
 
 The custom linear regression estimator uses the normal equations
 `beta = pinv(X.T @ X) @ X.T @ y`. With an intercept it adds a column of ones;
@@ -124,25 +219,24 @@ sparse preprocessor output is converted to dense for the calculation.
 
 ## Artifacts and serving
 
-Save the complete fitted pipeline—not just the estimator—using the API's
-expected artifact path:
+Use `model.save(path)` to save the complete fitted pipeline—not just the
+estimator. It creates the parent directory if needed. Use the API's expected
+artifact path:
 
 | Target | Artifact |
 | --- | --- |
-| `overall_impact` | `models/overall_impact.joblib` |
-| `mental_health_index` | `models/mental_health_index.joblib` |
-| `academic_performance_gpa` | `models/academic_performance_gpa.joblib` |
-| `perceived_stress_score` | `models/perceived_stress_score.joblib` |
+| `overall_impact` | `models/overall_impact/model.joblib` |
+| `mental_health_index` | `models/mental_health_index/model.joblib` |
+| `academic_performance_gpa` | `models/academic_performance_gpa/model.joblib` |
+| `perceived_stress_score` | `models/perceived_stress_score/model.joblib` |
 
 For example:
 
 ```python
 from pathlib import Path
-import joblib
 
-artifact_path = Path("models") / f"{target}.joblib"
-artifact_path.parent.mkdir(parents=True, exist_ok=True)
-joblib.dump(model.to_pipeline(), artifact_path)
+artifact_path = Path("models") / target / "model.joblib"
+model.save(artifact_path)
 ```
 
 The API only loads fitted artifacts and performs inference; it does not train
