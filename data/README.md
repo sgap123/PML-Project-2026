@@ -1,30 +1,61 @@
-# Local datasets
+# Prepare the data
 
-Put downloaded datasets in this directory. Dataset files are excluded from Git
-and Docker builds, so they stay on your machine and do not increase the size of
-the repository or application image. Keep this README tracked and do not add
-dataset files to Git.
+Every developer needs the dataset and shared split indices locally before
+running training notebooks. These files are excluded from Git and Docker; only
+this README is tracked in `data/`.
 
-For a Kaggle dataset, configure the Kaggle CLI credentials on your machine,
-then download the dataset into this directory from the repository root:
+Run the commands below from the repository root. Install dependencies first
+if needed:
 
 ```bash
-kaggle datasets download -d <owner>/<dataset-slug> -p data
+pip install -r requirements.txt
 ```
 
-Replace `<owner>/<dataset-slug>` with the dataset's identifier from its Kaggle
-URL. If Kaggle downloads a ZIP file, extract it under `data/`. In notebooks,
-load files using paths such as `data/<filename>.csv`, starting Jupyter from the
-repository root.
+Both download options require Kaggle API credentials. Configure them as
+`~/.kaggle/kaggle.json` or set `KAGGLE_USERNAME` and `KAGGLE_KEY`. Never commit
+your credentials.
 
-## Downloading the Social media impact dataset
+## 1. Download the dataset
 
-The dataset used for exploration, training and testing is
-[Impact of Social Media on Life](https://www.kaggle.com/datasets/harishyadav0506/impact-of-social-media-on-life).
-It is not committed to the repo.
+The [Impact of Social Media on Life dataset](https://www.kaggle.com/datasets/harishyadav0506/impact-of-social-media-on-life)
+is saved as `data/Social_media_impact_on_life.csv`.
 
-To download, execute from the project root:
+**Option A — project script** (skips the download if the CSV already exists):
+
+```bash
+python -m notebooks.lib.data.download
+```
+
+To download it again and overwrite the existing CSV:
+
+```bash
+python -m notebooks.lib.data.download --force
+```
+
+**Option B — Kaggle CLI:**
 
 ```bash
 kaggle datasets download -d harishyadav0506/impact-of-social-media-on-life -p data --unzip
 ```
+
+## 2. Generate the shared split indices
+
+After the CSV is present, generate the shared 80/20 train/test split:
+
+```bash
+python -m notebooks.lib.data.splitting
+```
+
+This stratifies on `overall_impact`, uses the fixed seed from
+[`notebooks/config.py`](../notebooks/config.py), and writes:
+
+```text
+data/
+├── Social_media_impact_on_life.csv
+└── splits/
+    ├── train_idx.npy
+    └── test_idx.npy
+```
+
+All target notebooks use these same row indices. Keep the dataset row order
+unchanged; regenerate the split only if the dataset or split settings change.

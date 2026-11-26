@@ -1,6 +1,19 @@
-# FastAPI Machine Learning Service Template
+# Social Media Impact Modeling Project
 
-A production-ready template for containerizing and serving Machine Learning models using **FastAPI**, **Pydantic (v2)**, and **Docker**.
+This project contains a shared data-preparation and model-training workflow for
+four targets: `overall_impact`, `perceived_stress_score`,
+`mental_health_index`, and `academic_performance_gpa`. See
+[data/README.md](./data/README.md) to prepare the local dataset and shared split,
+and [notebooks/README.md](./notebooks/README.md) for model development.
+
+> **API status:** `app/` has not been updated for the current four-target
+> configuration. It still exposes the legacy single-target `/predict` route
+> and request schema. The three regression targets are currently represented
+> as request fields there, although they are targets—not input features—in
+> `notebooks/config.py`. Do not treat the current API as serving the four
+> notebook models; the legacy pipeline defaults to `models/model.pkl`, not
+> the target-specific training artifacts. See [TODO.md](./TODO.md) for the
+> required API migration.
 
 ## 🚀 Quick Start with Devcontainers
 
@@ -30,47 +43,32 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### 3. Train and place your model
+### 3. Prepare the data and train models
 
-Training notebooks belong in `notebooks/`; see
-[notebooks/README.md](./notebooks/README.md) for setup, training, evaluation,
-and artifact-export instructions. Place trained model artifacts in `models/`.
-Name notebooks `<task>_training.ipynb` and save their artifacts as
-`models/<task>.joblib` (for example,
-`notebooks/student_impact_training.ipynb` produces
-`models/student_impact.joblib`). Include a model variant in both names when
-training multiple models for one task. The student-impact API currently
-defaults to:
+Follow [data/README.md](./data/README.md) to download the dataset and generate
+the shared split indices. Model notebooks and artifact-export instructions
+are in [notebooks/README.md](./notebooks/README.md).
 
-```bash
-models/model.pkl
-```
+### 4. Current API (legacy single-target)
 
-You can set `STUDENT_IMPACT_MODEL_PATH` to use a different artifact path.
-For example, to serve the artifact produced by
-`student_impact_training.ipynb`, run:
-
-```bash
-STUDENT_IMPACT_MODEL_PATH=models/student_impact.joblib \
-  uvicorn app.main:app --reload --port 8000
-```
-
-Training or saving additional models does not automatically expose them as API
-endpoints; each requires a registered pipeline, schema, and router.
-
-### 4. Run the Development Server
+The following command starts the existing API, but it does **not** serve the
+four targets listed above:
 
 ```bash
 uvicorn app.main:app --reload --port 8000
 ```
 
-Access the interactive API documentation at: **`http://localhost:8000/docs`**
+The existing route and schema are documented at **`http://localhost:8000/docs`**.
+The API pipelines, registry, request/response schemas, routes, artifact
+configuration, and readiness checks all need to be updated before the four
+notebook models can be served.
 
 ---
 
-## 🐳 Docker Deployment (Production)
+## 🐳 Docker
 
-The production configuration uses a **multi-stage Docker build** to keep the runtime image as lightweight and secure as possible by eliminating compiler dependencies.
+The Docker image packages the current app. It is not yet a deployment path for
+the four-target modeling workflow; complete the API migration first.
 
 ### Build the Image
 
@@ -89,29 +87,11 @@ docker run -d \
 
 ---
 
-## 🧪 Testing the API
-
-You can verify the API is running correctly using the built-in health check or by sending inference queries.
-
-### Health Check
+## 🧪 Tests
 
 ```bash
-curl -X GET http://localhost:8000/health
-```
-
-**Response:** `{"status": "healthy"}`
-
-### Model Inference
-
-```bash
-curl -X POST http://localhost:8000/predict \
-  -H "Content-Type: application/json" \
-  -d '{
-    "feature_1": 5.1,
-    "feature_2": 3.5,
-    "feature_3": 1.4,
-    "feature_4": 0.2
-  }'
+pip install pytest httpx
+python -m pytest
 ```
 
 ---
@@ -123,26 +103,32 @@ curl -X POST http://localhost:8000/predict \
 │   └── devcontainer.json # VS Code Devcontainer configuration
 ├── app/
 │   ├── __init__.py
-│   ├── main.py                 # FastAPI application setup and model lifespan
+│   ├── main.py                 # Legacy single-target FastAPI application
 │   ├── pipelines/
-│   │   ├── __init__.py         # Pipeline instances registered for startup and health checks
-│   │   └── student_impact.py   # Social media impact model pipeline
+│   │   ├── __init__.py
+│   │   └── student_impact.py   # Legacy student-impact inference
 │   ├── routers/
 │   │   ├── health.py           # /health endpoint
-│   │   └── predictions.py      # /predict endpoint
+│   │   └── predictions.py      # Legacy /predict endpoint
 │   └── schemas/
-│       └── prediction.py       # /predict request and response models
+│       └── prediction.py       # Legacy request/response schema
 ├── notebooks/
-│   └── README.md               # Notebook setup, training, and serving guide
+│   ├── config.py               # Current input and target definitions
+│   ├── README.md               # Notebook setup and model-development guide
+│   └── lib/
+│       ├── data/               # Dataset loading, download, and split helpers
+│       ├── models/
+│       │   ├── classification/
+│       │   └── regression/
+│       └── preprocessing.py
 ├── data/                       # Local datasets (not committed or included in Docker)
-├── models/                     # Trained model artifacts
-├── Dockerfile           # Multi-stage production build script
-├── requirements.txt     # Locked production dependencies
-└── README.md            # Service documentation
+├── models/                     # Local model artifacts
+├── Dockerfile                 # Docker build configuration
+├── requirements.txt           # Python dependencies
+└── README.md                  # Project guide
 ```
 
-Each prediction router should call its own pipeline instance from
-`app/pipelines/`. Register every instance in `PIPELINES` so it is loaded at
-startup and included in the health check. Set `STUDENT_IMPACT_MODEL_PATH` to
-configure the student-impact model independently; `MODEL_PATH` remains a
-fallback for compatibility.
+The four-target training code is separate from the current `app/` API. Update
+the API pipeline registry, input contract, routes, output schemas, artifact
+paths, health/readiness behavior, and corresponding docs/tests before using it
+to serve these models.

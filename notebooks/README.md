@@ -1,37 +1,258 @@
-# Model training notebooks
+# Model notebooks
 
-Use this directory for Jupyter notebooks that explore data, train models, and
-export artifacts for the API. Keep one notebook per prediction task or model
-experiment, for example:
+Model notebooks are organized by prediction target. Each notebook trains and
+evaluates a model for one target; it does not perform exploratory data
+inspection. Use [`student_impact_EDA.ipynb`](./student_impact_EDA.ipynb) for
+dataset exploration.
+
+## Structure
 
 ```text
 notebooks/
-├── README.md
-├── student_impact_training.ipynb
-└── another_task_training.ipynb
+├── overall_impact/                 # Classification notebooks
+├── mental_health_index/             # Regression notebooks
+├── academic_performance_gpa/        # Regression notebooks
+├── perceived_stress_score/          # Regression notebooks
+├── config.py                         # Shared paths, features, and targets
+├── lib/
+│   ├── data/                         # Loading, downloading, and splitting
+│   ├── models/
+│   │   ├── classification/           # Classifiers and classification starter
+│   │   ├── regression/               # Regressors and regression starter
+│   │   └── base.py
+│   └── preprocessing.py
+├── notebook_template.ipynb
+├── student_impact_EDA.ipynb         # Exploratory analysis only
+└── README.md
 ```
 
-## Notebook and model naming
+Put each model notebook in the folder for its target. Name notebooks for the
+model or experiment, for example `linear_regression_training.ipynb`. Do not
+copy the dataset or shared estimator implementations into target folders.
+[`overall_impact/random_forest_training.ipynb`](./overall_impact/random_forest_training.ipynb)
+is a concise example of importing a library model, passing estimator
+parameters, fitting it, and making predictions.
 
-Name each notebook `<task>_training.ipynb` and save its fitted model pipeline
-as `models/<task>.joblib`. Use the same task name for both files:
+## One dataset and one shared split
 
-| Notebook | Model artifact |
+The repository has one dataset, `data/Social_media_impact_on_life.csv`. Keep
+one local copy there and use the shared loader rather than reading a separate
+CSV in each notebook. Dataset files are not tracked; see
+[`data/README.md`](../data/README.md) to obtain the file.
+
+Generate the shared 80/20 split once from the repository root:
+
+```bash
+python -m notebooks.lib.data.splitting
+```
+
+The split is stratified by `overall_impact` and saved as row indices in
+`data/splits/`. All four targets use those same row indices so their held-out
+rows remain comparable. Keep the dataset row order unchanged. Regenerate the
+split only when the dataset or split settings change, then use the regenerated
+files for every target.
+
+Each model notebook loads its target from the shared dataset and applies the
+saved indices:
+
+```python
+from notebooks.config import DEFAULT_DATASET_NAME
+from notebooks.lib.data.loading import load_dataset
+from notebooks.lib.data.splitting import get_train_test_split
+
+target = "mental_health_index"  # Set to the target for this folder.
+X, y = load_dataset(DEFAULT_DATASET_NAME, target=target)
+X_train, X_test, y_train, y_test = get_train_test_split(X, y)
+```
+
+Use `CLASSIFICATION_TARGETS` for the classification notebook. The loader
+returns only the configured `INPUT_FEATURES` and the selected target. Model
+notebooks should not inspect columns, missingness, distributions, or other
+dataset properties; that work belongs in the EDA notebook.
+
+## Model notebook workflow
+
+1. Copy [`notebook_template.ipynb`](./notebook_template.ipynb) into the
+   appropriate target folder. Its setup cell finds the repository root and
+   sets the working directory, including when Jupyter starts in a nested
+   notebook folder.
+2. Set the target explicitly and load/split it as above. Do not create another
+   train/test split or alter the row order.
+3. Use a shared estimator from `notebooks.lib` where it fits. Keep the
+   algorithm in a pure estimator class, then wrap it in an `XXXModel` subclass
+   of [`BaseModel`](./lib/models/base.py). The estimator handles already-
+   preprocessed features; `BaseModel` handles preprocessing, input validation,
+   fitting, prediction, and saving.
+4. Fit only on the training rows and evaluate once on the held-out test rows.
+   For `overall_impact`, report appropriate classification metrics such as
+   per-class precision/recall, macro F1, and a confusion matrix. For numerical
+   targets, report regression metrics such as MAE, RMSE, and R².
+5. Export the fitted preprocessing-and-estimator pipeline to the matching
+   artifact path in `models/`. Record the estimator, target, shared split,
+   metrics, and artifact path in the notebook.
+
+## Building models with `BaseModel`
+
+Put reusable estimators and model wrappers in `notebooks/lib/`, not in
+individual target notebooks. A model has two distinct classes with separate
+responsibilities:
+
+1. **Pure estimator (`XXXEstimator`)** implements the learning algorithm. Its
+   `fit(X, y)` and `predict(X)` methods work on the already-transformed feature
+   matrix. It does **not** impute missing values, encode categories, scale
+   features, or validate the raw input columns.
+2. **Model wrapper (`XXXModel`)** subclasses `BaseModel` and declares an
+   estimator instance as a class attribute. `BaseModel` adds the default
+   preprocessor and raw-input validation, then fits and predicts through the
+   combined pipeline. It clones the estimator and preprocessor for every model
+   instance.
+
+Start from [`template_reg_model.py`](./lib/models/regression/template_reg_model.py)
+or [`template_clas_model.py`](./lib/models/classification/template_clas_model.py)
+for the corresponding task. Each file contains both parts: a pure estimator class whose `fit()` and
+`predict()` implement the algorithm, and an `XXXModel(BaseModel)` wrapper that
+adds preprocessing and raw-input validation. Fill in the estimator's
+`NotImplementedError` sections, then rename the estimator and wrapper to
+identify your algorithm or target. The classification template also includes
+`predict_proba()`; implement it if you want probability predictions, or remove
+it if the classifier does not support probabilities.
+
+The project’s from-scratch example is
+[`LinearRegressionEstimator` and `LinearRegressionModel`](./lib/models/regression/linear_regression.py).
+`LinearRegressionEstimator` contains only the regression algorithm;
+`LinearRegressionModel` connects it to `BaseModel`:
+
+```python
+class LinearRegressionModel(BaseModel):
+    estimator = LinearRegressionEstimator()
+```
+
+See [`linear_regression.py`](./lib/models/regression/linear_regression.py) for the complete
+estimator implementation. This separation is important: do not put the
+`ColumnTransformer` or other preprocessing inside `XXXEstimator`, because
+`BaseModel` owns and fits preprocessing as part of the full pipeline.
+
+### Use a model with the default preprocessor
+
+The default preprocessor uses the configured input features, imputes numeric
+and categorical values, one-hot encodes categorical inputs, ordinal-encodes
+boolean inputs, and does not scale numeric features. Usually, just create the
+model and fit it on the training split:
+
+```python
+from notebooks.lib.models.regression.linear_regression import LinearRegressionModel
+
+model = LinearRegressionModel()
+model.fit(X_train, y_train)
+y_pred = model.predict(X_test)
+```
+
+[`RandomForestClassifierModel`](./lib/models/classification/random_forest.py) is a
+reusable classification example built with scikit-learn. Its class-level
+estimator uses a fixed random seed; the inherited constructor needs no
+`__init__` boilerplate:
+
+```python
+from notebooks.lib.models.classification.random_forest import (
+    RandomForestClassifierModel,
+)
+
+model = RandomForestClassifierModel()
+model.fit(X_train, y_train)
+y_pred = model.predict(X_test)
+```
+
+If the estimator supports `predict_proba()`, the wrapper exposes it as well.
+Probability columns correspond to the fitted estimator’s class order:
+
+```python
+probability_by_class = dict(
+    zip(
+        model.to_pipeline().classes_,
+        model.predict_proba(X_test)[0],
+    )
+)
+```
+
+### Customize preprocessing for one model instance
+
+Preprocessor customization is optional and should be uncommon. Every
+`XXXModel` instance can receive its own preprocessor. For example, these two
+instances use the same estimator class but different preprocessing settings;
+one instance’s fitted preprocessing does not affect the other:
+
+```python
+from notebooks.lib.models.regression.linear_regression import LinearRegressionModel
+from notebooks.lib.preprocessing import create_preprocessor
+
+default_model = LinearRegressionModel()
+scaled_model = LinearRegressionModel(
+    preprocessor=create_preprocessor(scale_numeric=True)
+)
+
+default_model.fit(X_train, y_train)
+scaled_model.fit(X_train, y_train)
+
+default_predictions = default_model.predict(X_test)
+scaled_predictions = scaled_model.predict(X_test)
+```
+
+You can also override the estimator for a single instance while keeping the
+same wrapper and preprocessing behavior:
+
+```python
+from notebooks.lib.models.regression.linear_regression import (
+    LinearRegressionEstimator,
+    LinearRegressionModel,
+)
+
+no_intercept_model = LinearRegressionModel(
+    estimator=LinearRegressionEstimator(fit_intercept=False)
+)
+no_intercept_model.fit(X_train, y_train)
+```
+
+`BaseModel` can also be constructed directly with `estimator=...` for a
+one-off model. Prefer a named `XXXModel` subclass when the estimator
+configuration is reused or should be clear in the notebook.
+
+The custom linear regression estimator uses the normal equations
+`beta = pinv(X.T @ X) @ X.T @ y`. With an intercept it adds a column of ones;
+sparse preprocessor output is converted to dense for the calculation.
+
+## Artifacts and serving
+
+Use `model.save(path)` to save the complete fitted pipeline—not just the
+estimator. It creates the parent directory if needed. The following is the
+recommended local artifact layout:
+
+| Target | Training artifact |
 | --- | --- |
-| `notebooks/student_impact_training.ipynb` | `models/student_impact.joblib` |
-| `notebooks/another_task_training.ipynb` | `models/another_task.joblib` |
+| `overall_impact` | `models/overall_impact/model.joblib` |
+| `mental_health_index` | `models/mental_health_index/model.joblib` |
+| `academic_performance_gpa` | `models/academic_performance_gpa/model.joblib` |
+| `perceived_stress_score` | `models/perceived_stress_score/model.joblib` |
 
-If you are training distinct model variants for the same task, include the
-variant in both names, such as
-`student_impact_random_forest_training.ipynb` and
-`models/student_impact_random_forest.joblib`. Avoid generic names such as
-`model.pkl`; descriptive, matching names make it clear which notebook produced
-each artifact and help prevent accidentally overwriting a different model.
+For example:
 
-## Set up Jupyter
+```python
+from pathlib import Path
 
-Create and activate the project's virtual environment, install the application
-dependencies, then install Jupyter:
+artifact_path = Path("models") / target / "model.joblib"
+model.save(artifact_path)
+```
+
+These paths are **not currently consumed by `app/`**. The API still has its
+legacy single-target schema and pipeline and must be migrated before the
+four-target artifacts can be served; see the project
+[`TODO.md`](../TODO.md). The API does not train models or fit preprocessing.
+Serialized joblib files can execute code when loaded, so load only artifacts
+from trusted sources.
+
+## Jupyter setup
+
+Create and activate the project's virtual environment, install dependencies,
+and launch Jupyter from the repository root:
 
 ```bash
 python3 -m venv .venv
@@ -40,166 +261,3 @@ pip install -r requirements.txt
 pip install jupyter
 jupyter lab
 ```
-
-Run Jupyter from the repository root so relative paths such as `data/...` and
-`models/...` resolve consistently.
-
-Place local datasets in `data/`. The directory's contents are ignored by Git
-and Docker, so download the dataset separately on each machine; see
-[`data/README.md`](../data/README.md) for a Kaggle CLI example. Do not commit
-private or identifiable student data.
-
-## Shared train/test split
-
-All model notebooks must use the same saved row indices so their evaluation
-results are comparable. After placing the dataset in `data/`, generate the
-indices once from the repository root:
-
-```bash
-python -m notebooks.lib.splitting
-```
-
-This uses `Social_media_impact_on_life.csv` by default, creates a stratified
-80/20 split with random seed `42`, and saves `train_idx.npy` and `test_idx.npy`
-under `data/splits/`. The dataset and split files are local and are not tracked
-by Git. Do not regenerate the files for each model; regenerate them only when
-the dataset or intended split settings change, then use the new files for all
-models being compared.
-
-In every notebook, load the same dataset in its original row order and apply
-the shared indices before any filtering or reordering:
-
-```python
-from notebooks.lib.config import DEFAULT_DATASET_NAME
-from notebooks.lib.data_loading import load_dataset
-from notebooks.lib.splitting import get_train_test_split
-
-X, y = load_dataset(DEFAULT_DATASET_NAME)
-X_train, X_test, y_train, y_test = get_train_test_split(X, y)
-```
-
-`get_train_test_split` loads the saved indices and selects the corresponding
-rows from `X` and `y`. Keep the dataset contents, row order, and preprocessing
-split consistent across notebooks; fit preprocessing and models using the
-training rows only.
-
-## Notebook workflow
-
-For each model:
-
-1. Load a labeled dataset and inspect its columns, missing values, class
-   distribution, and data quality.
-2. Select features and the target explicitly. For student impact, use the
-   feature names in `app/schemas/prediction.py`; the target labels expected by
-   the current API are `Beneficial`, `Neutral`, and `Negative`. Most
-   scikit-learn classifiers accept these string labels directly, so target
-   encoding is usually unnecessary. The shared preprocessor encodes input
-   features (`X`), not the target (`y`).
-   If an estimator or workflow requires numeric target labels, use the
-   project's `notebooks.lib.label_encoder.encode_target` helper:
-
-   ```python
-   from notebooks.lib.label_encoder import encode_target
-
-   y_train, target_encoder = encode_target(y_train)
-   y_test = target_encoder.transform(y_test)
-   ```
-
-   The helper fits a `LabelEncoder` to the known labels in
-   `TARGET_ORDER`, so the mapping is consistent across splits. A
-   `LabelEncoder` sorts its `classes_`; `TARGET_ORDER` does not determine the
-   integer order. Keep the fitted encoder with the model artifact, decode
-   predicted labels with `inverse_transform`, and use `target_encoder.classes_`
-   to interpret probability columns. Do not assume a separate hard-coded
-   order. The API must also load and apply this encoder when serving a model
-   trained with encoded targets.
-3. Use the shared train/test split before fitting any transformations. Use
-   stratification for classification when appropriate, and report suitable
-   metrics such as per-class precision/recall, F1, and a confusion matrix.
-   Avoid evaluating only on the training data.
-4. Build preprocessing with `notebooks.lib.preprocessor.create_preprocessor`.
-   It returns a `ColumnTransformer` that imputes and encodes the configured
-   feature groups, optionally scaling numeric features; features not listed
-   are dropped by default.
-   Use the feature groups in `notebooks.lib.config` so the schema and
-   preprocessing stay in sync:
-
-   ```python
-   from sklearn.pipeline import Pipeline
-   from sklearn.linear_model import LogisticRegression
-
-   from notebooks.lib.config import (
-       NUMERIC_FEATURES,
-       NOMINAL_FEATURES,
-       ORDINAL_FEATURES,
-       BOOLEAN_FEATURES,
-   )
-   from notebooks.lib.preprocessor import create_preprocessor
-
-   model_pipeline = Pipeline([
-       ("preprocessor", create_preprocessor(
-           numeric_features=NUMERIC_FEATURES,
-           nominal_features=NOMINAL_FEATURES,
-           ordinal_features=ORDINAL_FEATURES,
-           boolean_features=BOOLEAN_FEATURES,
-       )),
-       ("classifier", LogisticRegression(max_iter=1000)),
-   ])
-
-   model_pipeline.fit(X_train, y_train)
-   y_pred = model_pipeline.predict(X_test)
-   ```
-
-   The preprocessor defaults to median numeric imputation, most-frequent
-   categorical imputation, one-hot nominal and ordinal encoding, ordinal
-   boolean encoding, and no numeric scaling. One-hot encoding drops the first
-   category by default. Set `one_hot_ordinal=False` to encode ordered
-   categories as integer ranks instead, or `scale_numeric=True` to scale
-   numeric features. Keep preprocessing and the estimator in the same
-   scikit-learn `Pipeline`; fit on training rows only, then use that pipeline
-   for evaluation and inference so transformations are learned only from
-   training data and applied consistently.
-5. Save the complete fitted pipeline to `models/` using the matching name
-   described above. For `student_impact_training.ipynb`, save it as
-   `models/student_impact.joblib`:
-
-   ```python
-   from pathlib import Path
-   import joblib
-
-   output_path = Path("models/student_impact.joblib")
-   output_path.parent.mkdir(parents=True, exist_ok=True)
-   joblib.dump(model_pipeline, output_path)
-   ```
-
-6. Reload the saved artifact in the notebook and run a prediction using a
-   representative, unprocessed row with the same feature names and types as
-   the API input. The saved pipeline applies preprocessing itself. Record the
-   data source, target definition, split strategy, metrics, and artifact
-   filename in the notebook.
-
-Do not use example or synthetic data as evidence of real-world model quality.
-Do not commit private or identifiable student data. Serialized `joblib`/pickle
-files can execute code when loaded, so only load artifacts from trusted sources.
-
-## Serving models through the API
-
-Training a notebook creates an artifact; it does not automatically add an API
-endpoint. To serve another task, add a model-specific pipeline under
-`app/pipelines/`, register its instance in `app/pipelines/__init__.py`, add
-endpoint schemas in `app/schemas/`, add a router in `app/routers/`, and include
-the router in `app/main.py`. Give each model its own configurable artifact path
-and document the environment variable used by the deployment.
-
-The existing student-impact service reads `STUDENT_IMPACT_MODEL_PATH`, falling
-back to `MODEL_PATH` and then `models/model.pkl`. To serve the artifact created
-by `student_impact_training.ipynb`, point the service at its matching filename:
-
-```bash
-STUDENT_IMPACT_MODEL_PATH=models/student_impact.joblib \
-  uvicorn app.main:app --reload --port 8000
-```
-
-For deployment, set the same environment variable in the runtime environment.
-Keep the training and serving scikit-learn versions compatible when serializing
-and loading models.
