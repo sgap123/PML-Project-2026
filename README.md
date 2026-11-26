@@ -40,10 +40,10 @@ for each target, then place the artifacts in `models/`:
 
 | Target | Default artifact | Environment variable |
 | --- | --- | --- |
-| Overall impact | `models/overall_impact.joblib` | `OVERALL_IMPACT_MODEL_PATH` |
-| Perceived stress | `models/perceived_stress_score.joblib` | `PERCEIVED_STRESS_MODEL_PATH` |
-| Mental health | `models/mental_health_index.joblib` | `MENTAL_HEALTH_MODEL_PATH` |
-| Academic performance | `models/academic_performance_gpa.joblib` | `ACADEMIC_PERFORMANCE_MODEL_PATH` |
+| Overall impact | `models/overall_impact/model.joblib` | `OVERALL_IMPACT_MODEL_PATH` |
+| Perceived stress | `models/perceived_stress_score/model.joblib` | `PERCEIVED_STRESS_MODEL_PATH` |
+| Mental health | `models/mental_health_index/model.joblib` | `MENTAL_HEALTH_MODEL_PATH` |
+| Academic performance | `models/academic_performance_gpa/model.joblib` | `ACADEMIC_PERFORMANCE_MODEL_PATH` |
 
 The API only loads these pre-trained artifacts and runs inference; it does not
 load training data, fit preprocessing, or train models.
@@ -147,7 +147,11 @@ The other endpoints use the same request fields:
 ├── notebooks/
 │   └── README.md               # Notebook setup, training, and serving guide
 ├── data/                       # Local datasets (not committed or included in Docker)
-├── models/                     # Trained model artifacts
+├── models/
+│   ├── overall_impact/         # Overall-impact artifact
+│   ├── perceived_stress_score/ # Perceived-stress artifact
+│   ├── mental_health_index/    # Mental-health artifact
+│   └── academic_performance_gpa/ # Academic-performance artifact
 ├── Dockerfile           # Multi-stage production build script
 ├── requirements.txt     # Locked production dependencies
 └── README.md            # Service documentation
