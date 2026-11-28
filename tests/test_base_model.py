@@ -12,7 +12,7 @@ from notebooks.config import (
     INPUT_FEATURES,
     NUMERIC_FEATURES,
 )
-from notebooks.lib.models.regression.linear_regression import (
+from notebooks.lib.models.linear_regression_example import (
     LinearRegressionEstimator,
     LinearRegressionModel,
 )
