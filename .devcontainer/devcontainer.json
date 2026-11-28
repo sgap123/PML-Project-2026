@@ -4,44 +4,50 @@
     "dockerfile": "../Dockerfile",
     "context": ".."
   },
-  
-  // Automatically install required dependencies on creation
-  "postCreateCommand": "pip install --no-cache-dir -r requirements.txt",
 
-  // Forward the FastAPI port from the container to the local machine
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
+  "workspaceFolder": "/workspace",
+
+  // Once per container: install the Git hook that regenerates requirements.txt
+  "postCreateCommand": "pre-commit install",
+  // Every start: install any packages teammates added
+  "postStartCommand": "uv sync",
+
   "forwardPorts": [8000],
-  
-  // VS Code injects Git into the slim image directly from your local machine
+
+  // The slim image only has the C.UTF-8 locale. Stops "setlocale" warnings in Git hooks
+  "remoteEnv": {
+    "LANG": "C.UTF-8",
+    "LC_ALL": "C.UTF-8"
+  },
   "features": {
     "ghcr.io/devcontainers/features/git:1": {
-      "version": "latest"
-    },
+      "version": "os-provided"
+    }
   },
-  
-  "workspaceFolder": "/workspace",
 
   // Configure VS Code specifics within the container
   "customizations": {
     "vscode": {
       "settings": {
-        "python.defaultInterpreterPath": "/usr/local/bin/python",
-        "python.terminal.activateEnvInSelectedTerminal": true,
-        "editor.formatOnSave": true,
-        "python.formatting.provider": "black"
+        "python.defaultInterpreterPath": "/opt/venv/bin/python",
+        "[python]": {
+          "editor.defaultFormatter": "ms-python.black-formatter",
+          "editor.formatOnSave": true
+        }
       },
       "extensions": [
         "ms-python.python",
         "ms-python.vscode-pylance",
         "ms-python.black-formatter",
         "ms-azuretools.vscode-docker"
-      ],
+      ]
       // Automatically synchronizes your local Git username/email config into the container environment
-      "features": {
-        "ghcr.io/devcontainers/features/git-credentials:1": {}
-      }
+      // "features": {
+      //   "ghcr.io/devcontainers/features/git-credentials:1": {}
+      // }
     }
   },
-
   // Keep the container running in the background
   "shutdownAction": "stopContainer"
 }
