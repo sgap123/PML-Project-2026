@@ -80,10 +80,8 @@ the student ID column.
 2. Set `TARGET` explicitly to one entry in `TARGETS` and load it with
    `load_dataset()`.
 3. Use `get_train_test_split(X, y)` for the shared 80/20 split.
-4. Fit reusable estimators only on training rows and evaluate once on the
-   held-out test rows.
-5. Keep exploratory analysis in `student_impact_EDA.ipynb`, not in target model
-   notebooks.
+4. Implement your estimator (for example linear regression, ...)
+5. Find best hyperparametres, evaluate, ...
 
 ## BaseModel and reusable estimators
 

@@ -117,9 +117,7 @@ python -m pytest
 │   ├── README.md               # Notebook setup and model-development guide
 │   └── lib/
 │       ├── data/               # Dataset loading, download, and split helpers
-│       ├── models/
-│       │   ├── classification/
-│       │   └── regression/
+│       ├── base.py
 │       └── preprocessing.py
 ├── data/                       # Local datasets (not committed or included in Docker)
 ├── models/                     # Local model artifacts
