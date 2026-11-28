@@ -35,7 +35,9 @@ def generate_split(
 
 
 def get_train_test_split(
-    X: pd.DataFrame, y: pd.Series
+    X: pd.DataFrame, 
+    y: pd.Series,
+    drop_missing_targets = True
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
     """Return the shared, reproducible train/test split.
 
@@ -46,11 +48,23 @@ def get_train_test_split(
     train_idx = np.load(SPLIT_DIR / "train_idx.npy")
     test_idx = np.load(SPLIT_DIR / "test_idx.npy")
 
+    X_train = X.iloc[train_idx].copy()
+    X_test = X.iloc[test_idx].copy()
+    y_train = y.iloc[train_idx].copy()
+    y_test = y.iloc[test_idx].copy()
+
+    if drop_missing_targets:
+        train_mask = y_train.notna() 
+        test_mask = y_test.notna()
+    else:
+        train_mask = [True] * len(y_train) 
+        test_mask = [True] * len(y_test) 
+
     return (
-        X.iloc[train_idx],
-        X.iloc[test_idx],
-        y.iloc[train_idx],
-        y.iloc[test_idx],
+        X_train[train_mask],
+        X_test[test_mask],
+        y_train[train_mask],
+        y_test[test_mask],
     )
 
 

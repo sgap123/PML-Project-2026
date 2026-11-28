@@ -19,7 +19,12 @@ def load_raw_dataset(name: str) -> pd.DataFrame:
 
 
 def load_dataset(name: str, target: str) -> tuple[pd.DataFrame, pd.Series]:
-    """Load one target and only the configured input features from a CSV."""
+    """
+    Load one target and only the configured input features from a CSV.
+
+    CAREFUL!! some of the targets (academic_performance_gpa, perceived_stress_score) have missing values, 
+    we should exclude these samples from training and testing (it is done when splitting)
+    """
     df = load_raw_dataset(name)
 
     if target not in TARGETS:
