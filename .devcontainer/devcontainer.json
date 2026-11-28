@@ -15,11 +15,6 @@
 
   "forwardPorts": [8000],
 
-  // The slim image only has the C.UTF-8 locale. Stops "setlocale" warnings in Git hooks
-  "remoteEnv": {
-    "LANG": "C.UTF-8",
-    "LC_ALL": "C.UTF-8"
-  },
   "features": {
     "ghcr.io/devcontainers/features/git:1": {
       "version": "os-provided"
