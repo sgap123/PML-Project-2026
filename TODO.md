@@ -36,3 +36,11 @@
 
 ## Wrap-up
 - [ ] Summarise EDA findings and preprocessing decisions in the notebook
+
+
+# Check with Saurav
+- [ ] pip install happens in both Dockerfile and devcontainer.json
+- [ ] Dockerfile -> Dev and Prod images
+  - [ ] ipykernel vs FastAPI
+- [ ] removed trailing comma at line 17.
+- [ ] Clean up devcontainer.json, mount and mount host folder to workspaceFolder to , 
