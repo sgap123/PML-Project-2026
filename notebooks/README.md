@@ -1,133 +1,131 @@
 # Model notebooks
 
-The notebook workflow uses one shared dataset, one shared 80/20 split, and
-configurations from [`config.py`](./config.py).
+The notebooks use the dataset and shared split files from the repository root.
+The common configuration is in [`config.py`](./config.py).
 
-## Layout
+## Files
+
+- [`student_impact_EDA.ipynb`](./student_impact_EDA.ipynb): exploratory
+  analysis of the input features and four targets.
+- [`notebook_template.ipynb`](./notebook_template.ipynb): starter notebook for
+  classification or regression models.
+- [`example_model.ipynb`](./example_model.ipynb): working KNN classifier
+  example for `overall_impact`.
+
+Reusable code is in [`lib/`](./lib/):
 
 ```text
-notebooks/
-├── config.py
-├── notebook_template.ipynb
-├── random_forest_example.ipynb
-├── student_impact_EDA.ipynb
-├── lib/
-│   ├── data/
-│   │   ├── download.py
-│   │   ├── loading.py
-│   │   └── splitting.py
-│   ├── models/
-│   │   ├── base.py
-│   │   ├── template_clas_model.py
-│   │   └── template_reg_model.py
-│   └── preprocessing.py
-└── README.md
+lib/
+├── base.py                 # Shared BaseModel wrapper
+├── preprocessing.py        # Configurable preprocessing pipeline
+└── data/
+    ├── download.py         # Kaggle dataset download
+    ├── loading.py          # Target and input-feature loading
+    └── splitting.py        # Shared split generation/loading
 ```
-
-The reusable model code is flattened under `notebooks/lib/models/`; it does
-not use separate `classification/` or `regression/` package directories.
 
 ## Shared configuration
 
-`notebooks/config.py` defines:
+[`config.py`](./config.py) defines:
 
-- `INPUT_FEATURES`: the only predictors accepted by the current `BaseModel`
+- `INPUT_FEATURES`: the predictors passed to models
 - `CLASSIFICATION_TARGETS`: `overall_impact`
-- `REGRESSION_TARGETS`: `mental_health_index`, `academic_performance_gpa`,
-  and `perceived_stress_score`
+- `REGRESSION_TARGETS`: `mental_health_index`,
+  `academic_performance_gpa`, and `perceived_stress_score`
 - `TARGETS`: the combined four-target list
-- `RANDOM_SEED`: the shared random seed
-- `DEFAULT_DATASET_NAME`: the local dataset filename
+- `RANDOM_SEED`: the fixed random seed
+- `DEFAULT_DATASET_NAME`: the local CSV filename
+- `CLASSIFICATION_METRICS`: the metric used for classification model selection
+- `REGRESSION_METRICS`: the metric used for regression model selection
 
-The three regression targets are outcomes. Do not include them in
-`INPUT_FEATURES`, load them as predictors, or pass them to the API request
-contract.
+The regression targets are outcomes. Do not include them in `INPUT_FEATURES`
+or load them as predictors.
+
+## Model selection and evaluation
+
+Use GridSearch and cross-validation on `X_train` to tune hyperparameters and
+select the best model. Use `CLASSIFICATION_METRICS` for classification targets
+and `REGRESSION_METRICS` for regression targets, as defined in
+[`config.py`](./config.py).
+
+The held-out `X_test` and `y_test` split should be used only after model
+selection. This keeps test data separate from hyperparameter and model choices.
 
 ## Dataset and split
 
-The shared dataset is
-`data/Social_media_impact_on_life.csv`. Obtain it and generate the split from
-the repository root:
+Download the CSV and create the shared split from the repository root:
 
 ```bash
 python -m notebooks.lib.data.download
 python -m notebooks.lib.data.splitting
 ```
 
-See [data/README.md](../data/README.md) for credential setup and full details.
-All target notebooks must use the indices in `data/splits/train_idx.npy` and
-`data/splits/test_idx.npy` rather than creating independent splits.
+See [`data/README.md`](../data/README.md) for credentials and details.
 
-Load a target with the shared helpers:
+The split is generated with `overall_impact` stratification and is stored in:
+
+```text
+data/splits/train_idx.npy
+data/splits/test_idx.npy
+```
+
+## Loading a target
 
 ```python
 from notebooks.config import setup_notebook_environment
 setup_notebook_environment()
 
+from notebooks.config import DEFAULT_DATASET_NAME
 from notebooks.lib.data.loading import load_dataset
 from notebooks.lib.data.splitting import get_train_test_split
 
-X, y = load_dataset("Social_media_impact_on_life.csv", target="mental_health_index")
+X, y = load_dataset(
+    DEFAULT_DATASET_NAME,
+    target="overall_impact",
+)
 X_train, X_test, y_train, y_test = get_train_test_split(X, y)
 ```
 
-The loader returns `INPUT_FEATURES` as predictors and excludes all targets and
-the student ID column.
+`load_dataset()` returns only `INPUT_FEATURES` as predictors and excludes
+`TARGETS` and `student_id`.
 
-## Notebook workflow
+For targets with missing values, `get_train_test_split()` drops rows with missing
+target values by default. Pass `drop_missing_targets=False` to keep those rows.
 
-1. Start from `notebook_template.ipynb`
-2. Set `TARGET` explicitly to one entry in `TARGETS` and load it with
-   `load_dataset()`.
-3. Use `get_train_test_split(X, y)` for the shared 80/20 split.
-4. Implement your estimator (for example linear regression, ...)
-5. Find best hyperparametres, evaluate, ...
+## Preprocessing and BaseModel
 
-## BaseModel and reusable estimators
+[`BaseModel`](./lib/base.py) validates input columns, applies configurable
+preprocessing, clones and fits the estimator, and provides `predict()`.
+It provides `predict_proba()` when the configured estimator supports it.
 
-[`BaseModel`](./lib/models/base.py) owns raw-input validation,
-preprocessing, fitting, prediction, and artifact serialization.
+[`ConfigurablePreprocessor`](./lib/preprocessing.py) defaults to:
 
-- The pure estimator receives already-preprocessed feature matrices.
-- The model wrapper receives an estimator and delegates its public
-  fit/predict behavior to `BaseModel`.
-- Each model instance clones both the estimator and preprocessor.
-- `predict_proba()` is available when the configured estimator supports it.
+- median imputation for numeric features
+- most-frequent imputation for categorical and boolean features
+- one-hot encoding for categories
+- ordinal encoding for booleans
+- no numeric scaling unless `scale_numeric=True`
 
-Example model:
+## Saving an artifact
 
-- [`random_forest_example.ipynb`](./random_forest_example.ipynb): a
-  working example that configures scikit-learn's random forest estimator with
-  `BaseModel`
-
-The default preprocessor in [`preprocessing.py`](./lib/preprocessing.py)
-median-imputes numeric features, most-frequent-imputes categorical and boolean
-features, one-hot encodes categories, ordinal-encodes booleans, and does not
-scale numeric features unless explicitly configured.
-
-
-## Saving artifacts
-
-Save the complete fitted preprocessing-and-estimator pipeline:
+After fitting a `BaseModel`, save it as a joblib file:
 
 ```python
 from pathlib import Path
 
-artifact_path = Path("models") / target / "model.joblib"
-model.save(artifact_path)
+artifact = Path("models") / TARGET / "model.joblib"
+model.save(artifact)
 ```
 
-The recommended target directories are currently reserved under `models/`:
+The intended target directories are:
 
-| Target | Artifact path |
-| --- | --- |
-| `overall_impact` | `models/overall_impact/model.joblib` |
-| `mental_health_index` | `models/mental_health_index/model.joblib` |
-| `academic_performance_gpa` | `models/academic_performance_gpa/model.joblib` |
-| `perceived_stress_score` | `models/perceived_stress_score/model.joblib` |
+```text
+models/overall_impact/
+models/mental_health_index/
+models/academic_performance_gpa/
+models/perceived_stress_score/
+```
 
-These paths are not currently consumed by `app/`. `app/` still uses the
-legacy `models/model.pkl` pipeline. See [TODO.md](../TODO.md) for the required
-API migration.
-
-Serialized joblib pipelines execute code on load; only load trusted artifacts.
+These directories currently contain only `.gitkeep` placeholders; no
+target-specific trained artifact is currently saved there. The FastAPI app also
+still uses the legacy `models/model.pkl`.

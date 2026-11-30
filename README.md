@@ -1,132 +1,100 @@
 # Social Media Impact Modeling Project
 
-This project contains a shared data-preparation and model-training workflow for
-four targets: `overall_impact`, `perceived_stress_score`,
-`mental_health_index`, and `academic_performance_gpa`. See
-[data/README.md](./data/README.md) to prepare the local dataset and shared split,
-and [notebooks/README.md](./notebooks/README.md) for model development.
+This repository contains a shared dataset workflow and model-development notebooks for four outcomes:
 
-> **API status:** `app/` has not been updated for the current four-target
-> configuration. It still exposes the legacy single-target `/predict` route
-> and request schema. The three regression targets are currently represented
-> as request fields there, although they are targets—not input features—in
-> `notebooks/config.py`. Do not treat the current API as serving the four
-> notebook models; the legacy pipeline defaults to `models/model.pkl`, not
-> the target-specific training artifacts. See [TODO.md](./TODO.md) for the
-> required API migration.
+- `overall_impact`: classification
+- `mental_health_index`: regression
+- `academic_performance_gpa`: regression
+- `perceived_stress_score`: regression
 
-## 🚀 Quick Start with Devcontainers
+The notebook configuration defines the approved input features in
+[`notebooks/config.py`](./notebooks/config.py). The three regression outcomes
+are not input features.
 
-This project includes a `.devcontainer` configuration for an isolated local development environment using Visual Studio Code or GitHub Codespaces.
+## Setup
 
-1. Open this repository in **VS Code**.
-2. Install the **Dev Containers** extension if you haven't already.
-3. Click the green button in the bottom-left corner and select **"Reopen in Container"**.
-4. VS Code will build the container, install all dependencies listed in `requirements.txt`, and configure your environment automatically.
-
----
-
-## 🛠️ Local Development & Setup
-
-If you prefer to run the application locally without Docker or Devcontainers:
-
-### 1. Create a Virtual Environment
+Create a virtual environment and install the dependencies:
 
 ```bash
 python3 -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-```
-
-### 2. Install Dependencies
-
-```bash
+source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 3. Prepare the data and train models
+Prepare the local dataset and shared split:
 
-Follow [data/README.md](./data/README.md) to download the dataset and generate
-the shared split indices. Model notebooks and artifact-export instructions
-are in [notebooks/README.md](./notebooks/README.md).
+```bash
+python -m notebooks.lib.data.download
+python -m notebooks.lib.data.splitting
+```
 
-### 4. Current API (legacy single-target)
+See [`data/README.md`](./data/README.md) for Kaggle credentials and download
+details.
 
-The following command starts the existing API, but it does **not** serve the
-four targets listed above:
+## Model development
+
+Open the notebooks in Jupyter or VS Code:
+
+```bash
+jupyter lab
+```
+
+- [`notebooks/student_impact_EDA.ipynb`](./notebooks/student_impact_EDA.ipynb)
+  explores the dataset and the four outcomes.
+- [`notebooks/notebook_template.ipynb`](./notebooks/notebook_template.ipynb)
+  provides the model-development template.
+- [`notebooks/example_model.ipynb`](./notebooks/example_model.ipynb)
+  demonstrates a KNN classifier using the shared preprocessing and model wrapper.
+
+All target notebooks use:
+
+```text
+data/splits/train_idx.npy
+data/splits/test_idx.npy
+```
+
+See [`notebooks/README.md`](./notebooks/README.md) for the shared configuration,
+loading helpers, preprocessing, and artifact conventions.
+
+## API status
+
+The FastAPI app currently implements a legacy single-target `/predict`
+endpoint. It loads `models/model.pkl` and accepts the three regression outcomes
+as fields in its request schema.
+
+Do not use the current API as a serving interface for the four notebook targets.
+The API, pipeline registry, schemas, routes, artifact paths, and health checks
+still need migration. See [`TODO.md`](./TODO.md).
+
+The legacy API can be started locally for development:
 
 ```bash
 uvicorn app.main:app --reload --port 8000
 ```
 
-The existing route and schema are documented at **`http://localhost:8000/docs`**.
-The API pipelines, registry, request/response schemas, routes, artifact
-configuration, and readiness checks all need to be updated before the four
-notebook models can be served.
+Open `http://localhost:8000/docs` for the existing endpoint documentation.
 
----
+## Docker
 
-## 🐳 Docker
-
-The Docker image packages the current app. It is not yet a deployment path for
-the four-target modeling workflow; complete the API migration first.
-
-### Build the Image
+The included Docker image starts the current FastAPI app:
 
 ```bash
 docker build -t ml-fastapi-service .
+docker run --rm -p 8000:8000 ml-fastapi-service
 ```
 
-### Run the Container
+## Tests
 
 ```bash
-docker run -d \
-  -p 8000:8000 \
-  --name ml-service \
-  ml-fastapi-service
-```
-
----
-
-## 🧪 Tests
-
-```bash
-pip install pytest httpx
 python -m pytest
 ```
 
----
-
-## 📊 Project Structure
+## Project layout
 
 ```text
-├── .devcontainer/
-│   └── devcontainer.json # VS Code Devcontainer configuration
-├── app/
-│   ├── __init__.py
-│   ├── main.py                 # Legacy single-target FastAPI application
-│   ├── pipelines/
-│   │   ├── __init__.py
-│   │   └── student_impact.py   # Legacy student-impact inference
-│   ├── routers/
-│   │   ├── health.py           # /health endpoint
-│   │   └── predictions.py      # Legacy /predict endpoint
-│   └── schemas/
-│       └── prediction.py       # Legacy request/response schema
-├── notebooks/
-│   ├── config.py               # Current input and target definitions
-│   ├── README.md               # Notebook setup and model-development guide
-│   └── lib/
-│       ├── data/               # Dataset loading, download, and split helpers
-│       ├── base.py
-│       └── preprocessing.py
-├── data/                       # Local datasets (not committed or included in Docker)
-├── models/                     # Local model artifacts
-├── Dockerfile                 # Docker build configuration
-├── requirements.txt           # Python dependencies
-└── README.md                  # Project guide
+app/          FastAPI application and legacy prediction pipeline
+data/         Local dataset and shared split indices
+models/       Model artifacts and legacy model.pkl
+notebooks/    EDA, templates, examples, and reusable notebook code
+tests/        Automated tests
 ```
-
-The four-target training code is separate from the current `app/` API. Update
-the API pipeline registry, input contract, routes, output schemas, artifact
-paths, health/readiness behavior, and corresponding docs/tests before using it
-to serve these models.
