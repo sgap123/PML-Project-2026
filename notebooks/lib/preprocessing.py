@@ -39,6 +39,7 @@ from notebooks.config import (
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 from sklearn.impute import SimpleImputer
+from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.preprocessing import (
     StandardScaler,
     OneHotEncoder,
@@ -214,3 +215,68 @@ def create_preprocessor(
         remainder=remainder,
         verbose_feature_names_out=False,
     )
+
+
+
+# wrapper class
+class ConfigurablePreprocessor(BaseEstimator, TransformerMixin):
+
+    def __init__(
+        self,
+        *,
+        numeric_features=NUMERIC_FEATURES,
+        categorical_features=CATEGORICAL_FEATURES,
+        boolean_features=BOOLEAN_FEATURES,
+        one_hot_categorical=True,
+        boolean_encoding="ordinal",
+        drop_first=True,
+        numeric_imputation="median",
+        categorical_imputation="most_frequent",
+        boolean_imputation="most_frequent",
+        scale_numeric=False,
+        polynomial_degree=None,
+        polynomial_interaction_only=False,
+        handle_unknown="ignore",
+        remainder="drop",
+    ):
+        self.numeric_features = numeric_features
+        self.categorical_features = categorical_features
+        self.boolean_features = boolean_features
+        self.one_hot_categorical = one_hot_categorical
+        self.boolean_encoding = boolean_encoding
+        self.drop_first = drop_first
+        self.numeric_imputation = numeric_imputation
+        self.categorical_imputation = categorical_imputation
+        self.boolean_imputation = boolean_imputation
+        self.scale_numeric = scale_numeric
+        self.polynomial_degree = polynomial_degree
+        self.polynomial_interaction_only = polynomial_interaction_only
+        self.handle_unknown = handle_unknown
+        self.remainder = remainder
+
+    def fit(self, X, y=None):
+        self.preprocessor_ = create_preprocessor(
+            numeric_features=self.numeric_features,
+            categorical_features=self.categorical_features,
+            boolean_features=self.boolean_features,
+            one_hot_categorical=self.one_hot_categorical,
+            boolean_encoding=self.boolean_encoding,
+            drop_first=self.drop_first,
+            numeric_imputation=self.numeric_imputation,
+            categorical_imputation=self.categorical_imputation,
+            boolean_imputation=self.boolean_imputation,
+            scale_numeric=self.scale_numeric,
+            polynomial_degree=self.polynomial_degree,
+            polynomial_interaction_only=self.polynomial_interaction_only,
+            handle_unknown=self.handle_unknown,
+            remainder=self.remainder,
+        )
+
+        self.preprocessor_.fit(X, y)
+        return self
+
+    def transform(self, X):
+        return self.preprocessor_.transform(X)
+
+    def get_feature_names_out(self, input_features=None):
+        return self.preprocessor_.get_feature_names_out(input_features)

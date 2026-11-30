@@ -8,10 +8,10 @@ from sklearn.base import BaseEstimator, clone
 from sklearn.pipeline import Pipeline
 
 from notebooks.config import INPUT_FEATURES
-from notebooks.lib.preprocessing import create_preprocessor
+from notebooks.lib.preprocessing import ConfigurablePreprocessor
 
 
-class BaseModel:
+class BaseModel(BaseEstimator):
     """Shared fit/predict template for preprocessing-aware model wrappers.
 
     Subclasses can configure a class-level estimator. They should not override
@@ -24,33 +24,19 @@ class BaseModel:
         self,
         *,
         estimator: BaseEstimator | None = None,
-        preprocessor: BaseEstimator | None = None,
+        preprocessor: ConfigurablePreprocessor | None = None,
     ) -> None:
         if estimator is None:
             estimator = self.estimator
+
         if estimator is None:
-            raise TypeError(
-                "Provide estimator=... or define an estimator on the subclass."
-            )
-        if not callable(getattr(estimator, "fit", None)):
-            raise TypeError("estimator must provide fit().")
-        if not callable(getattr(estimator, "predict", None)):
-            raise TypeError("estimator must provide predict().")
+            raise TypeError("Provide estimator=... or define an estimator on the subclass.")
 
         if preprocessor is None:
-            preprocessor = create_preprocessor()
-        elif not callable(getattr(preprocessor, "fit", None)) or not callable(
-            getattr(preprocessor, "transform", None)
-        ):
-            raise TypeError("preprocessor must provide fit() and transform().")
+            preprocessor = ConfigurablePreprocessor()
 
-        self._pipeline = Pipeline(
-            [
-                ("preprocessor", clone(preprocessor)),
-                ("estimator", clone(estimator)),
-            ]
-        )
-        self._is_fitted = False
+        self.estimator = estimator
+        self.preprocessor = preprocessor
 
     @staticmethod
     def _validate_input(X: pd.DataFrame) -> pd.DataFrame:
@@ -75,15 +61,30 @@ class BaseModel:
         return X.loc[:, INPUT_FEATURES].copy()
 
     def _require_fitted(self) -> None:
-        if not self._is_fitted:
+        if not getattr(self, "_is_fitted", False):
             raise RuntimeError("Call fit() before requesting predictions.")
 
     @final
     def fit(self, X: pd.DataFrame, y: Any, **fit_params: Any) -> Self:
         """Fit preprocessing and the estimator on the approved input columns."""
-        self._is_fitted = False
-        self._pipeline.fit(self._validate_input(X), y, **fit_params)
+
+        estimator = self.estimator or self.__class__.estimator
+
+        if estimator is None:
+            raise TypeError(
+                "Provide estimator=... or define an estimator on the subclass."
+            )
+
+        pipeline = Pipeline([
+            ("preprocessor", clone(self.preprocessor)),
+            ("estimator", clone(estimator)),
+        ])
+
+        pipeline.fit(self._validate_input(X), y, **fit_params)
+
+        self._pipeline = pipeline
         self._is_fitted = True
+
         return self
 
     @final
