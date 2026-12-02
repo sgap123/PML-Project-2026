@@ -1,0 +1,23 @@
+# `pre-commit install` installs all of these hook types
+default_install_hook_types: [pre-commit, post-merge, post-checkout, post-rewrite]
+# Hooks without their own `stages` only run on commit
+default_stages: [pre-commit]
+
+repos:
+  - repo: https://github.com/astral-sh/uv-pre-commit
+    rev: 0.13.8   # keep in sync with the uv version in the Dockerfile
+    hooks:
+      - id: uv-lock      # fails the commit if uv.lock is out of date
+      - id: uv-export    # regenerates requirements.txt from uv.lock
+        args: ["--frozen", "--no-hashes", "--output-file=requirements.txt"]
+
+  - repo: local
+    hooks:
+      # Install teammates' package changes after pull, checkout or rebase
+      - id: uv-sync
+        name: uv sync
+        entry: uv sync
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [post-merge, post-checkout, post-rewrite]
