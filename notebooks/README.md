@@ -11,6 +11,8 @@ The common configuration is in [`config.py`](./config.py).
   classification or regression models.
 - [`example_model.ipynb`](./example_model.ipynb): working KNN classifier
   example for `overall_impact`.
+- [`mutlinomial_logistic_regression_habits.ipynb`](./mutlinomial_logistic_regression_habits.ipynb):
+  multinomial classifier used by the overall-impact API.
 
 Reusable code is in [`lib/`](./lib/):
 
@@ -126,6 +128,8 @@ models/academic_performance_gpa/
 models/perceived_stress_score/
 ```
 
-These directories currently contain only `.gitkeep` placeholders; no
-target-specific trained artifact is currently saved there. The FastAPI app also
-still uses the legacy `models/model.pkl`.
+The habits notebook saves the API-ready classifier to
+`models/overall_impact/multinomial_logistic_regression_api.joblib`. Its estimator
+is defined in `notebooks.lib.multinomial_logistic_regression` so the saved
+pipeline can be loaded outside Jupyter. Run the notebook through the save cell
+to regenerate it. The legacy API still uses `models/model.pkl`.

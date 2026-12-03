@@ -35,12 +35,14 @@ The modeling workflow in `notebooks/config.py` defines four targets:
 - [ ] Verify each saved artifact reloads and produces the expected prediction
   shape; classification should also provide class probabilities.
 
-## API migration (not yet implemented)
+## API migration (partially implemented)
 
 The current app exposes the legacy `/predict` endpoint through
 `StudentImpactPipeline`, defaults to `models/model.pkl`, and accepts the three
-regression targets in its request schema. It does not serve the four-target
-modeling workflow.
+regression targets in its request schema. A separate
+`/predict/overall-impact/multinomial-logistic-regression-habits` endpoint
+serves the habits classifier using the configured input features;
+the regression targets do not yet have endpoints.
 
 - [ ] Update the request schema to accept only the configured input features;
   remove `mental_health_index`, `academic_performance_gpa`, and

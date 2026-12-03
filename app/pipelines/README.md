@@ -16,3 +16,6 @@ behavior used by its endpoint.
 
 The existing student-impact pipeline uses `STUDENT_IMPACT_MODEL_PATH`; it falls
 back to `MODEL_PATH` for compatibility.
+
+The multinomial habits pipeline uses `OVERALL_IMPACT_MULTINOMIAL_HABITS_MODEL_PATH` and defaults to
+`models/overall_impact/multinomial_logistic_regression_api.joblib`.
