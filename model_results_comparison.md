@@ -6,6 +6,7 @@ This comparison summarizes the primary evaluation results recorded in
 - [`linear_regression.ipynb`](notebooks/linear_regression.ipynb)
 - [`svc_svr.ipynb`](notebooks/svc_svr.ipynb)
 - [`xgboost.ipynb`](notebooks/xgboost.ipynb)
+- [`multinomial_logistic_regression_habits.ipynb`](notebooks/multinomial_logistic_regression_habits.ipynb)
 
 Scores below are cross-validation means ± standard deviations on the training
 split, not held-out test-set scores. Lower regression errors are better; higher
@@ -50,5 +51,6 @@ deviation)
 | Model | Macro F1 | Accuracy | Balanced accuracy | Macro precision | Macro recall | Weighted F1 |
 |---|---:|---:|---:|---:|---:|---:|
 | Majority-class baseline | 0.3000 ± 0.0021 | 0.8181 ± 0.0103 | 0.3333 ± 0.0000 | 0.2727 ± 0.0034 | 0.3333 ± 0.0000 | 0.7362 ± 0.0143 |
-| SVC | 0.7517 ± 0.0185 | 0.9028 ± 0.0099 | **0.7279 ± 0.0054** | 0.7891 ± 0.0402 | **0.7279 ± 0.0054** | **0.8984 ± 0.0107** |
-| XGBoost | **0.7549 ± 0.0157** | **0.9031 ± 0.0072** | 0.7262 ± 0.0187 | **0.7930 ± 0.0213** | 0.7262 ± 0.0187 | 0.8983 ± 0.0072 |
+| SVC | 0.7517 ± 0.0185 | 0.9028 ± 0.0099 | 0.7279 ± 0.0054 | 0.7891 ± 0.0402 | 0.7279 ± 0.0054 | **0.8984 ± 0.0107** |
+| XGBoost | 0.7549 ± 0.0157 | **0.9031 ± 0.0072** | 0.7262 ± 0.0187 | **0.7930 ± 0.0213** | 0.7262 ± 0.0187 | 0.8983 ± 0.0072 |
+| Multinomial Logistic Regression | **0.7593 ± 0.0288** | 0.8900 ± 0.0122 | **0.7787 ± 0.0214** | 0.7465 ± 0.0421 | **0.7787 ± 0.0214** | 0.8930 ± 0.0119 |
