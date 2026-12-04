@@ -13,3 +13,5 @@ clear. Import those models from the corresponding module in `app/routers/`.
 
 The `prediction.py` module defines the request and response contract for
 `POST /predict`.
+`overall_impact.py` defines the input contract for
+`POST /predict/overall-impact/multinomial-logistic-regression-habits`.

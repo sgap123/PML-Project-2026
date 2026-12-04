@@ -14,3 +14,5 @@ here, and delegate model-specific work to a pipeline in `app/pipelines/`.
 
 Keep the public route path stable unless an API change is intended. The
 `/predict` route currently uses the student-impact pipeline.
+`/predict/overall-impact/multinomial-logistic-regression-habits` serves the
+multinomial habits model separately.

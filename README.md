@@ -56,17 +56,44 @@ data/splits/test_idx.npy
 See [`notebooks/README.md`](./notebooks/README.md) for the shared configuration,
 loading helpers, preprocessing, and artifact conventions.
 
-## API status
+## API
 
-The FastAPI app currently implements a legacy single-target `/predict`
-endpoint. It loads `models/model.pkl` and accepts the three regression outcomes
-as fields in its request schema.
+`POST /predict/overall-impact/multinomial-logistic-regression-habits` serves
+the multinomial habits model. There is no default overall-impact model;
+additional models can have their own named endpoints. This endpoint accepts
+the 11 lowercase input features defined in `notebooks/config.py`; use a JSON
+boolean for `late_night_usage`. It returns the predicted label and probabilities
+keyed by the model's class labels. For example:
 
-Do not use the current API as a serving interface for the four notebook targets.
-The API, pipeline registry, schemas, routes, artifact paths, and health checks
-still need migration. See [`TODO.md`](./TODO.md).
+```json
+{
+  "age": 20,
+  "daily_usage_hours": 3.5,
+  "weekend_extra_hours": 2.0,
+  "sleep_duration_hours": 6.5,
+  "sleep_quality_score": 3,
+  "gender": "Female",
+  "primary_platform": "Instagram",
+  "device_type": "Smartphone",
+  "academic_level": "Undergraduate",
+  "social_comparison_frequency": "Sometimes",
+  "late_night_usage": true
+}
+```
 
-The legacy API can be started locally for development:
+By default the endpoint loads
+`models/overall_impact/multinomial_logistic_regression_api.joblib`. Override
+this with `OVERALL_IMPACT_MULTINOMIAL_HABITS_MODEL_PATH`. Run the habits notebook through its
+save cell to generate a portable artifact; an older artifact saved with the
+estimator defined in a notebook cell cannot be loaded by the API directly.
+Only load trusted joblib files.
+
+The legacy `/predict` endpoint remains unchanged and loads `models/model.pkl`.
+`/health` reports 503 if either registered model fails to load; the new endpoint
+can still serve requests if its model loaded successfully. The three regression
+targets do not yet have API endpoints.
+
+Start the API locally:
 
 ```bash
 uvicorn app.main:app --reload --port 8000
