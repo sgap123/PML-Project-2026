@@ -133,3 +133,8 @@ The habits notebook saves the API-ready classifier to
 is defined in `notebooks.lib.multinomial_logistic_regression` so the saved
 pipeline can be loaded outside Jupyter. Run the notebook through the save cell
 to regenerate it. The legacy API still uses `models/model.pkl`.
+
+The multinomial estimator optionally accepts `class_weight`, a mapping from
+original class labels to positive, finite weights, for example
+`class_weight={"Negative": 4.0}`. Unspecified classes have weight 1. Weights
+are normalized to a mean of 1 in each training fold.
