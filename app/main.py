@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
-
+from app.routers.regression import router as regression_router
 from app.pipelines import PIPELINES
 from app.routers.health import router as health_router
 from app.routers.overall_impact import router as overall_impact_router
@@ -28,3 +28,4 @@ app = FastAPI(
 app.include_router(health_router)
 app.include_router(predictions_router)
 app.include_router(overall_impact_router)
+app.include_router(regression_router)
