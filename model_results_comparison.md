@@ -1,4 +1,17 @@
-# Model results comparison
+# Model results 
+
+- find details below
+
+## Best performing model per task
+
+| Target | Best model | Score |
+|---|---|---:|
+| `mental_health_index` | SVR | RMSE 6.1157 ± 0.0830 |
+| `academic_performance_gpa` | Linear regression | RMSE 0.2744 ± 0.0025 |
+| `perceived_stress_score` | Linear regression | RMSE 4.4917 ± 0.1660 |
+| `overall_impact` | Multinomial Logistic Regression | Macro F1 0.7593 ± 0.0288 |
+
+--------------------------------------
 
 This comparison summarizes the primary evaluation results recorded in
 
