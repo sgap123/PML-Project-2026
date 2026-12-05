@@ -1,127 +1,109 @@
-# Social Media Impact Modeling Project
+# Predicting Student Wellbeing from Social Media Use and Lifestyle Factors
 
-This repository contains a shared dataset workflow and model-development notebooks for four outcomes:
+Final project for the Production Ready Machine Learning course. Machine learning
+models predict four outcomes for a student from their social media habits and
+lifestyle. They are served by a FastAPI API with a Streamlit interface.
 
-- `overall_impact`: classification
-- `mental_health_index`: regression
-- `academic_performance_gpa`: regression
-- `perceived_stress_score`: regression
+| Target | Task | Model | CV score |
+|---|---|---|---:|
+| `mental_health_index` | Regression | SVR | RMSE 6.1157 ± 0.0830 |
+| `academic_performance_gpa` | Regression | Random Forest | RMSE 0.2743 ± 0.0026 |
+| `perceived_stress_score` | Regression | Linear regression | RMSE 4.4917 ± 0.1660 |
+| `overall_impact` | Classification | Random Forest | Macro F1 0.7602 ± 0.0211 |
 
-The notebook configuration defines the approved input features in
-[`notebooks/config.py`](./notebooks/config.py). The three regression outcomes
-are not input features.
+Scores are cross-validation means ± standard deviations on the training split,
+not held-out test scores. Several models perform almost identically; see
+[`model_results.md`](model_results.md) for the full comparison.
+
+## Project structure
+
+```
+app/                  FastAPI application
+ui/                   Streamlit interface
+models/               Saved models, one folder per target
+notebooks/            Training notebooks, config.py and shared code in lib/
+data/                 Dataset and train/test split (see data/README.md)
+pyproject.toml        Dependencies
+uv.lock               Locked dependency versions
+Dockerfile            Image used by both the API and the UI
+compose.yaml          Runs the API and the UI together
+```
 
 ## Setup
 
-Create a virtual environment and install the dependencies:
+Requires Python 3.11 and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
+uv sync
 ```
 
-Prepare the local dataset and shared split:
+## Training
+
+1. Download the dataset (details in `data/README.md`):
+   ```bash
+   uv run python -m notebooks.lib.data.download
+   ```
+2. Run the notebooks in `notebooks/` using the project's `.venv` as the kernel.
+
+The model files used by the API are listed in `app/predictor.py`. Re-save them
+after changing dependency versions or the code of any custom class they use.
+
+## Run with Docker
+
+The saved models must be present in `models/` before building.
 
 ```bash
-python -m notebooks.lib.data.download
-python -m notebooks.lib.data.splitting
+docker compose up --build
 ```
 
-See [`data/README.md`](./data/README.md) for Kaggle credentials and download
-details.
+- Streamlit interface: http://localhost:8501
+- API documentation: http://localhost:8000/docs
 
-## Model development
+## Run without Docker
 
-Open the notebooks in Jupyter or VS Code:
+In one terminal:
 
 ```bash
-jupyter lab
+uv run uvicorn app.main:app --reload
 ```
 
-- [`notebooks/student_impact_EDA.ipynb`](./notebooks/student_impact_EDA.ipynb)
-  explores the dataset and the four outcomes.
-- [`notebooks/notebook_template.ipynb`](./notebooks/notebook_template.ipynb)
-  provides the model-development template.
-- [`notebooks/example_model.ipynb`](./notebooks/example_model.ipynb)
-  demonstrates a KNN classifier using the shared preprocessing and model wrapper.
+In another:
 
-All target notebooks use:
-
-```text
-data/splits/train_idx.npy
-data/splits/test_idx.npy
+```bash
+uv run streamlit run ui/streamlit_app.py
 ```
 
-See [`notebooks/README.md`](./notebooks/README.md) for the shared configuration,
-loading helpers, preprocessing, and artifact conventions.
+The interface connects to `http://localhost:8000` by default. Set `API_URL` to
+change it.
 
 ## API
 
-`POST /predict/overall-impact/multinomial-logistic-regression-habits` serves
-the multinomial habits model. There is no default overall-impact model;
-additional models can have their own named endpoints. This endpoint accepts
-the 11 lowercase input features defined in `notebooks/config.py`; use a JSON
-boolean for `late_night_usage`. It returns the predicted label and probabilities
-keyed by the model's class labels. For example:
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/health` | Checks that the API is running |
+| `POST` | `/predict` | Returns predictions for all four targets |
 
-```json
-{
-  "age": 20,
-  "daily_usage_hours": 3.5,
-  "weekend_extra_hours": 2.0,
-  "sleep_duration_hours": 6.5,
-  "sleep_quality_score": 3,
-  "gender": "Female",
-  "primary_platform": "Instagram",
-  "device_type": "Smartphone",
-  "academic_level": "Undergraduate",
-  "social_comparison_frequency": "Sometimes",
-  "late_night_usage": true
-}
-```
-
-By default the endpoint loads
-`models/overall_impact/multinomial_logistic_regression_api.joblib`. Override
-this with `OVERALL_IMPACT_MULTINOMIAL_HABITS_MODEL_PATH`. Run the habits notebook through its
-save cell to generate a portable artifact; an older artifact saved with the
-estimator defined in a notebook cell cannot be loaded by the API directly.
-Only load trusted joblib files.
-
-The legacy `/predict` endpoint remains unchanged and loads `models/model.pkl`.
-`/health` reports 503 if either registered model fails to load; the new endpoint
-can still serve requests if its model loaded successfully. The three regression
-targets do not yet have API endpoints.
-
-Start the API locally:
+Example request:
 
 ```bash
-uvicorn app.main:app --reload --port 8000
+curl -X POST http://localhost:8000/predict \
+  -H "Content-Type: application/json" \
+  -d '{
+    "age": 20,
+    "daily_usage_hours": 3.5,
+    "weekend_extra_hours": 1.0,
+    "sleep_duration_hours": 7.0,
+    "sleep_quality_score": 6,
+    "gender": "Female",
+    "primary_platform": "TikTok",
+    "device_type": "Smartphone",
+    "academic_level": "Undergraduate",
+    "social_comparison_frequency": "Sometimes",
+    "late_night_usage": true
+  }'
 ```
 
-Open `http://localhost:8000/docs` for the existing endpoint documentation.
-
-## Docker
-
-The included Docker image starts the current FastAPI app:
-
-```bash
-docker build -t ml-fastapi-service .
-docker run --rm -p 8000:8000 ml-fastapi-service
-```
-
-## Tests
-
-```bash
-python -m pytest
-```
-
-## Project layout
-
-```text
-app/          FastAPI application and legacy prediction pipeline
-data/         Local dataset and shared split indices
-models/       Model artifacts and legacy model.pkl
-notebooks/    EDA, templates, examples, and reusable notebook code
-tests/        Automated tests
-```
+The response contains `mental_health_index`, `academic_performance_gpa`,
+`perceived_stress_score` and `overall_impact` (`Negative`, `Neutral` or
+`Beneficial`). All input fields are required; send `null` for a missing value.
+Accepted values are defined in `app/schemas.py`.

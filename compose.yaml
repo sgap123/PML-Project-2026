@@ -1,0 +1,21 @@
+services:
+  api:
+    build: .
+    image: wellbeing-api
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  ui:
+    image: wellbeing-api
+    command: streamlit run ui/streamlit_app.py --server.address 0.0.0.0 --server.port 8501
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"]
+    restart: unless-stopped

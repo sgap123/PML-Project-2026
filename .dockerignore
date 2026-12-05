@@ -1,6 +1,18 @@
-.git
-data/
-.venv
+# Python caches
 **/__pycache__
-.ipynb_checkpoints
+**/*.py[cod]
+
+# Notebooks (only the .py files in notebooks/ are needed)
+**/*.ipynb
+**/.ipynb_checkpoints
+
+# Local environments and secrets
+**/.venv
+**/.env
+**/*.pem
+
+# Not needed in the image
+.git
+.github
+data/
 *.pdf
