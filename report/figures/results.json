@@ -1,0 +1,565 @@
+{
+  "class_counts": {
+    "Negative": 165,
+    "Neutral": 654,
+    "Beneficial": 3681
+  },
+  "spearman": {
+    "mental_health_index": {
+      "age": 0.021,
+      "daily_usage_hours": -0.8,
+      "weekend_extra_hours": -0.0,
+      "sleep_duration_hours": 0.744,
+      "sleep_quality_score": 0.664
+    },
+    "academic_performance_gpa": {
+      "age": 0.027,
+      "daily_usage_hours": -0.649,
+      "weekend_extra_hours": 0.006,
+      "sleep_duration_hours": 0.549,
+      "sleep_quality_score": 0.521
+    },
+    "perceived_stress_score": {
+      "age": -0.017,
+      "daily_usage_hours": 0.701,
+      "weekend_extra_hours": 0.007,
+      "sleep_duration_hours": -0.612,
+      "sleep_quality_score": -0.57
+    }
+  },
+  "usage_sleep_corr": -0.718,
+  "usage_sleepq_corr": -0.679,
+  "fit_seconds": {
+    "extra_trees": {
+      "mental_health_index": 0.49,
+      "academic_performance_gpa": 0.52,
+      "perceived_stress_score": 0.53,
+      "overall_impact": 0.16
+    },
+    "linear_regression": {
+      "mental_health_index": 0.01,
+      "academic_performance_gpa": 0.01,
+      "perceived_stress_score": 0.01
+    },
+    "random_forest": {
+      "mental_health_index": 0.2,
+      "academic_performance_gpa": 0.11,
+      "perceived_stress_score": 0.22,
+      "overall_impact": 0.43
+    },
+    "svr": {
+      "mental_health_index": 0.13,
+      "academic_performance_gpa": 2.12,
+      "perceived_stress_score": 0.11
+    },
+    "xgboost": {
+      "mental_health_index": 0.12,
+      "academic_performance_gpa": 0.18,
+      "perceived_stress_score": 0.09,
+      "overall_impact": 0.53
+    },
+    "multinomial_logistic_regression": {
+      "overall_impact": 0.82
+    },
+    "svc": {
+      "overall_impact": 0.64
+    }
+  },
+  "test": {
+    "mental_health_index": {
+      "n": 900,
+      "model": {
+        "RMSE": 5.987610489118736,
+        "MAE": 4.737322881424247,
+        "R2": 0.7810925179176745
+      },
+      "baseline": {
+        "RMSE": 12.799668280930247,
+        "MAE": 9.923425925925924,
+        "R2": -0.0003476440900351818
+      }
+    },
+    "academic_performance_gpa": {
+      "n": 882,
+      "model": {
+        "RMSE": 0.273760472234815,
+        "MAE": 0.21983629086262185,
+        "R2": 0.49552856123550826
+      },
+      "baseline": {
+        "RMSE": 0.3855906511967668,
+        "MAE": 0.3089764500950866,
+        "R2": -0.0008018325159799833
+      }
+    },
+    "perceived_stress_score": {
+      "n": 890,
+      "model": {
+        "RMSE": 4.490601765598242,
+        "MAE": 3.6153941027027696,
+        "R2": 0.6002725154997786
+      },
+      "baseline": {
+        "RMSE": 7.103187888393347,
+        "MAE": 5.514242298137429,
+        "R2": -0.00014168793169022642
+      }
+    },
+    "overall_impact": {
+      "n": 900,
+      "model": {
+        "macro_f1": 0.749308415517769,
+        "accuracy": 0.8944444444444445,
+        "balanced_accuracy": 0.7156994563960213,
+        "macro_precision": 0.7923949754778024,
+        "weighted_f1": 0.8887594777627118,
+        "per_class": {
+          "Negative": {
+            "precision": 0.7777777777777778,
+            "recall": 0.6363636363636364,
+            "f1": 0.7,
+            "support": 33
+          },
+          "Neutral": {
+            "precision": 0.6698113207547169,
+            "recall": 0.5419847328244275,
+            "f1": 0.5991561181434599,
+            "support": 131
+          },
+          "Beneficial": {
+            "precision": 0.9295958279009127,
+            "recall": 0.96875,
+            "f1": 0.948769128409847,
+            "support": 736
+          }
+        }
+      },
+      "baseline": {
+        "macro_f1": 0.29991850040749796,
+        "accuracy": 0.8177777777777778,
+        "balanced_accuracy": 0.3333333333333333,
+        "macro_precision": 0.2725925925925926,
+        "weighted_f1": 0.7358000543330617,
+        "per_class": {
+          "Negative": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 33
+          },
+          "Neutral": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 131
+          },
+          "Beneficial": {
+            "precision": 0.8177777777777778,
+            "recall": 1.0,
+            "f1": 0.8997555012224939,
+            "support": 736
+          }
+        }
+      },
+      "confusion": [
+        [
+          21,
+          12,
+          0
+        ],
+        [
+          6,
+          71,
+          54
+        ],
+        [
+          0,
+          23,
+          713
+        ]
+      ],
+      "screen": {
+        "recall": 0.6707317073170732,
+        "precision": 0.8270676691729323,
+        "fpr": 0.03125,
+        "n_at_risk": 164
+      },
+      "average_precision": {
+        "Negative": 0.765335637508639,
+        "Neutral": 0.6815645599908988,
+        "Beneficial": 0.9896086835500778
+      }
+    }
+  },
+  "permutation_importance": {
+    "mental_health_index": {
+      "mean": {
+        "age": 0.0101,
+        "daily_usage_hours": 6.4128,
+        "weekend_extra_hours": 0.0015,
+        "sleep_duration_hours": 2.4954,
+        "sleep_quality_score": 0.0091,
+        "gender": 0.0002,
+        "primary_platform": 0.0128,
+        "device_type": -0.0011,
+        "academic_level": 0.008,
+        "social_comparison_frequency": -0.0032,
+        "late_night_usage": 0.0018
+      },
+      "std": {
+        "age": 0.0069,
+        "daily_usage_hours": 0.214,
+        "weekend_extra_hours": 0.001,
+        "sleep_duration_hours": 0.1108,
+        "sleep_quality_score": 0.0079,
+        "gender": 0.0034,
+        "primary_platform": 0.0074,
+        "device_type": 0.0052,
+        "academic_level": 0.009,
+        "social_comparison_frequency": 0.0045,
+        "late_night_usage": 0.0057
+      }
+    },
+    "academic_performance_gpa": {
+      "mean": {
+        "age": -0.0002,
+        "daily_usage_hours": 0.12,
+        "weekend_extra_hours": 0.0001,
+        "sleep_duration_hours": 0.0142,
+        "sleep_quality_score": 0.0014,
+        "gender": 0.0002,
+        "primary_platform": 0.0001,
+        "device_type": -0.0001,
+        "academic_level": 0.0,
+        "social_comparison_frequency": 0.0001,
+        "late_night_usage": -0.0002
+      },
+      "std": {
+        "age": 0.0001,
+        "daily_usage_hours": 0.006,
+        "weekend_extra_hours": 0.0002,
+        "sleep_duration_hours": 0.0014,
+        "sleep_quality_score": 0.0005,
+        "gender": 0.0002,
+        "primary_platform": 0.0001,
+        "device_type": 0.0001,
+        "academic_level": 0.0001,
+        "social_comparison_frequency": 0.0001,
+        "late_night_usage": 0.0002
+      }
+    },
+    "perceived_stress_score": {
+      "mean": {
+        "age": 0.0004,
+        "daily_usage_hours": 2.8794,
+        "weekend_extra_hours": 0.0011,
+        "sleep_duration_hours": 0.6308,
+        "sleep_quality_score": -0.0001,
+        "gender": -0.0001,
+        "primary_platform": 0.0017,
+        "device_type": 0.0004,
+        "academic_level": 0.0004,
+        "social_comparison_frequency": -0.0048,
+        "late_night_usage": 0.0069
+      },
+      "std": {
+        "age": 0.0007,
+        "daily_usage_hours": 0.0631,
+        "weekend_extra_hours": 0.0021,
+        "sleep_duration_hours": 0.0406,
+        "sleep_quality_score": 0.0006,
+        "gender": 0.0091,
+        "primary_platform": 0.0059,
+        "device_type": 0.0012,
+        "academic_level": 0.0014,
+        "social_comparison_frequency": 0.0031,
+        "late_night_usage": 0.0031
+      }
+    },
+    "overall_impact": {
+      "mean": {
+        "age": -0.0003,
+        "daily_usage_hours": 0.3958,
+        "weekend_extra_hours": -0.0093,
+        "sleep_duration_hours": 0.0747,
+        "sleep_quality_score": 0.0,
+        "gender": 0.0,
+        "primary_platform": -0.0001,
+        "device_type": -0.0002,
+        "academic_level": 0.0,
+        "social_comparison_frequency": -0.0023,
+        "late_night_usage": 0.0
+      },
+      "std": {
+        "age": 0.001,
+        "daily_usage_hours": 0.0138,
+        "weekend_extra_hours": 0.0033,
+        "sleep_duration_hours": 0.0086,
+        "sleep_quality_score": 0.0,
+        "gender": 0.0,
+        "primary_platform": 0.0031,
+        "device_type": 0.0015,
+        "academic_level": 0.0,
+        "social_comparison_frequency": 0.0035,
+        "late_night_usage": 0.0
+      }
+    }
+  },
+  "bias_audit": {
+    "gender": {
+      "classification": [
+        {
+          "group": "Female",
+          "n": 452,
+          "at_risk_rate": 0.16592920353982302,
+          "flag_rate": 0.13053097345132744,
+          "recall": 0.64,
+          "recall_ci": [
+            0.5270045111400723,
+            0.7393523360066117
+          ],
+          "n_at_risk": 75,
+          "fpr": 0.029177718832891247,
+          "fpr_ci": [
+            0.016368853424434112,
+            0.05148507849896922
+          ],
+          "macro_f1": 0.7548948127895496
+        },
+        {
+          "group": "Male",
+          "n": 405,
+          "at_risk_rate": 0.19753086419753085,
+          "flag_rate": 0.15555555555555556,
+          "recall": 0.675,
+          "recall_ci": [
+            0.5664032172496735,
+            0.7675598750577254
+          ],
+          "n_at_risk": 80,
+          "fpr": 0.027692307692307693,
+          "fpr_ci": [
+            0.014635925633475114,
+            0.05178389472988523
+          ],
+          "macro_f1": 0.7387555584777729
+        },
+        {
+          "group": "Non-Binary",
+          "n": 27,
+          "at_risk_rate": 0.25925925925925924,
+          "flag_rate": 0.2962962962962963,
+          "recall": 1.0,
+          "recall_ci": [
+            0.6456611570247934,
+            1.0
+          ],
+          "n_at_risk": 7,
+          "fpr": 0.05,
+          "fpr_ci": [
+            0.008881219432873136,
+            0.23613589351256675
+          ],
+          "macro_f1": 0.6105006105006104
+        },
+        {
+          "group": "Prefer not to say",
+          "n": 16,
+          "at_risk_rate": 0.125,
+          "flag_rate": 0.1875,
+          "recall": 0.5,
+          "recall_ci": [
+            0.09452865480086614,
+            0.9054713451991339
+          ],
+          "n_at_risk": 2,
+          "fpr": 0.14285714285714285,
+          "fpr_ci": [
+            0.040093073737921175,
+            0.39941907763863693
+          ],
+          "macro_f1": 0.6296296296296297
+        }
+      ],
+      "regression": {
+        "mental_health_index": {
+          "Female": {
+            "rmse": 6.044004546254372,
+            "mean_error": 0.6808856186281582,
+            "n": 452
+          },
+          "Male": {
+            "rmse": 5.90279978879606,
+            "mean_error": 0.5837266061826948,
+            "n": 405
+          },
+          "Non-Binary": {
+            "rmse": 5.197193000462985,
+            "mean_error": -0.10128557192532647,
+            "n": 27
+          },
+          "Prefer not to say": {
+            "rmse": 7.558315570004373,
+            "mean_error": -1.567741340809155,
+            "n": 16
+          }
+        },
+        "academic_performance_gpa": {
+          "Female": {
+            "rmse": 0.2809306356334935,
+            "mean_error": -0.0006763272514729122,
+            "n": 444
+          },
+          "Male": {
+            "rmse": 0.26850421131640484,
+            "mean_error": -0.006196278318281624,
+            "n": 395
+          },
+          "Non-Binary": {
+            "rmse": 0.23327141920561145,
+            "mean_error": -0.12913916246426405,
+            "n": 27
+          },
+          "Prefer not to say": {
+            "rmse": 0.26379210576928397,
+            "mean_error": 0.01497253569635923,
+            "n": 16
+          }
+        },
+        "perceived_stress_score": {
+          "Female": {
+            "rmse": 4.3733397168122154,
+            "mean_error": -0.4057618091150702,
+            "n": 448
+          },
+          "Male": {
+            "rmse": 4.584927470611987,
+            "mean_error": 0.02347013159140005,
+            "n": 400
+          },
+          "Non-Binary": {
+            "rmse": 5.21066041690183,
+            "mean_error": 0.3465540033220738,
+            "n": 26
+          },
+          "Prefer not to say": {
+            "rmse": 4.063990747043282,
+            "mean_error": 0.36025256917165815,
+            "n": 16
+          }
+        }
+      }
+    },
+    "academic_level": {
+      "classification": [
+        {
+          "group": "High School",
+          "n": 299,
+          "at_risk_rate": 0.1605351170568562,
+          "flag_rate": 0.14715719063545152,
+          "recall": 0.6458333333333334,
+          "recall_ci": [
+            0.5043879645406409,
+            0.7656654288731427
+          ],
+          "n_at_risk": 48,
+          "fpr": 0.05179282868525897,
+          "fpr_ci": [
+            0.03051429908101208,
+            0.08658432218019489
+          ],
+          "macro_f1": 0.822851533235165
+        },
+        {
+          "group": "Postgraduate",
+          "n": 53,
+          "at_risk_rate": 0.16981132075471697,
+          "flag_rate": 0.1320754716981132,
+          "recall": 0.6666666666666666,
+          "recall_ci": [
+            0.35419734749908977,
+            0.879418401317257
+          ],
+          "n_at_risk": 9,
+          "fpr": 0.022727272727272728,
+          "fpr_ci": [
+            0.004023148385637013,
+            0.11807979131537633
+          ],
+          "macro_f1": 0.5407407407407407
+        },
+        {
+          "group": "Undergraduate",
+          "n": 548,
+          "at_risk_rate": 0.19525547445255476,
+          "flag_rate": 0.14963503649635038,
+          "recall": 0.6822429906542056,
+          "recall_ci": [
+            0.5890163288906902,
+            0.7628371268515581
+          ],
+          "n_at_risk": 107,
+          "fpr": 0.02040816326530612,
+          "fpr_ci": [
+            0.010773092149790888,
+            0.03832663233640824
+          ],
+          "macro_f1": 0.7234260113453687
+        }
+      ],
+      "regression": {
+        "mental_health_index": {
+          "High School": {
+            "rmse": 6.067568906309582,
+            "mean_error": 0.8880275594782832,
+            "n": 299
+          },
+          "Postgraduate": {
+            "rmse": 5.314463318132218,
+            "mean_error": 0.6677146637717679,
+            "n": 53
+          },
+          "Undergraduate": {
+            "rmse": 6.005110736379168,
+            "mean_error": 0.3931421273085369,
+            "n": 548
+          }
+        },
+        "academic_performance_gpa": {
+          "High School": {
+            "rmse": 0.2695959122636844,
+            "mean_error": -0.028560321296228357,
+            "n": 292
+          },
+          "Postgraduate": {
+            "rmse": 0.29049899682662245,
+            "mean_error": -0.06410066364015542,
+            "n": 53
+          },
+          "Undergraduate": {
+            "rmse": 0.2743046965150006,
+            "mean_error": 0.010692612552436356,
+            "n": 537
+          }
+        },
+        "perceived_stress_score": {
+          "High School": {
+            "rmse": 4.6120024430206765,
+            "mean_error": -0.17132860876885922,
+            "n": 295
+          },
+          "Postgraduate": {
+            "rmse": 4.878177032776424,
+            "mean_error": 0.2716364047443583,
+            "n": 52
+          },
+          "Undergraduate": {
+            "rmse": 4.383767530644637,
+            "mean_error": -0.22320800389275172,
+            "n": 543
+          }
+        }
+      }
+    }
+  }
+}
