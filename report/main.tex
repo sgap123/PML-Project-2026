@@ -94,7 +94,9 @@ Two features carry almost all of the predictive information: \textbf{daily socia
 health, 0.09 lower GPA and 1.6 points higher stress; extra sleep is associated with the opposite.
 Platform, device, gender and academic level add almost nothing. The relationships are largely
 linear: flexible models (boosted trees, random forests, RBF kernels) did not outperform linear
-models in any meaningful way.
+models in any meaningful way. On the original research question: mean GPA falls steadily from 3.79
+for students using social media up to 2 hours a day to 2.88 above 8 hours, whereas social comparison,
+the dataset's only social variable, is unrelated to usage, platform or any outcome.
 
 \paragraph{Recommendations.}
 (1)~Use the screen to \emph{prioritise outreach}, not to diagnose: the results are associations
@@ -124,14 +126,22 @@ If these habits predict wellbeing outcomes reliably, a simple, low-cost screen c
 counselling resources to the students who need them most, and could tell students which of their
 own habits are most strongly associated with how they feel and perform.
 
-Our project therefore asks: \emph{how does social media usage relate to students' academic
-performance, stress and mental health, and can these outcomes be predicted well enough to support
-an early-warning screen?} We contribute:
+Our project proposal asked: \emph{how does social media usage affect the academic performance and
+social interactions of students?} The dataset measures academic performance directly (GPA), but,
+despite its description, it contains no direct measure of social interactions: its only social
+variable is how often students compare themselves with others online. We therefore answer the
+question in two parts (Section~\ref{sec:research-question}): how usage relates to GPA, and whether
+usage is related to social comparison. Because the data is a single survey, we can measure
+associations, not causal effects. The dataset also records stress, mental health and a self-reported
+overall impact of social media, which allows a practical follow-up question: \emph{can these
+outcomes be predicted well enough to support an early-warning screen?} We contribute:
 \begin{itemize}
   \item a reproducible modelling pipeline with a shared data split, preprocessing and model
         interface;
   \item from-scratch implementations and a systematic comparison of six model families on four
         prediction tasks;
+  \item an analysis of the original research question: the dose--response relationship between
+        daily usage and GPA, and a test of whether usage is related to social comparison;
   \item an evaluation on held-out data, including precision--recall analysis, feature importance and
         a bias audit;
   \item a deployed prototype: a FastAPI prediction service with a Streamlit interface, packaged with
@@ -480,23 +490,27 @@ All code is in our GitHub repository: \repo. The main components are:
   \item \texttt{app/} and \texttt{ui/}: the FastAPI service and Streamlit interface;
   \item \texttt{tests/} and \texttt{.github/workflows/ci-cd.yml}: the test suite and the CI/CD
         pipeline (Section~\ref{sec:cicd});
-  \item \texttt{report/make\_figures.py}: the test evaluation, bias audit and all figures in this
-        report.
+  \item \texttt{report/make\_figures.py}: the test evaluation, bias audit and figures in this
+        report; \texttt{report/research\_question.py}: the research-question analysis
+        (Section~\ref{sec:research-question}).
 \end{itemize}
 
 \paragraph{How to run.} The project needs Python 3.11 and the \texttt{uv} package manager; all
 dependencies are pinned in \texttt{pyproject.toml} and \texttt{uv.lock}. A Kaggle API token
 (\texttt{\textasciitilde/.kaggle/kaggle.json}) is required to download the data. From the repository
-root:
+root:\par\smallskip
+\noindent\begin{minipage}{\linewidth}
 \begin{verbatim}
 uv sync                                        # install dependencies
 uv run python -m notebooks.lib.data.download   # download the CSV into data/
 uv run python -m notebooks.lib.data.splitting  # create data/splits/
 uv run jupyter lab                             # run the notebooks
 uv run python report/make_figures.py           # test evaluation, figures
+uv run python report/research_question.py      # research-question analysis
 uv run pytest                                  # tests, as run by CI
 docker compose up --build                      # API :8000, UI :8501
 \end{verbatim}
+\end{minipage}\par\smallskip
 Alternatively, the repository includes a VS Code dev container with the same environment.
 
 %===========================================================================================
@@ -740,6 +754,68 @@ Sleep quality and late-night usage, which were strongly associated with the outc
 the EDA, receive almost no importance. They are strongly correlated with daily usage and sleep
 duration, so once those two are known they add no further information.
 
+\subsection{The Research Question: Academic Performance and Social Interactions}
+\label{sec:research-question}
+
+The proposal asked how social media usage affects students' academic performance and social
+interactions. We analysed both parts on the training split (script
+\texttt{report/research\_question.py}); Figure~\ref{fig:research-question} summarises the results.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{research_question}
+  \caption{(a) Mean GPA by daily social media use, for students with and without late-night use
+           (95\% confidence intervals). (b) Distribution of social comparison frequency in each
+           usage band. Training split.}
+  \label{fig:research-question}
+\end{figure}
+
+\paragraph{Academic performance.} GPA declines steadily with daily use (Figure~\ref{fig:research-question}a):
+from a mean of 3.79 for students using social media up to 2 hours a day, through 3.66, 3.47 and 3.25,
+to 2.88 for those above 8 hours, a drop of 0.9 grade points. The decline is similar at every academic
+level (Spearman $\rho$ between $-0.58$ and $-0.67$ for high school, undergraduate and postgraduate
+students). On its own, each extra hour of daily use is associated with 0.108 lower GPA; holding
+sleep duration and quality fixed reduces this to 0.090, so about a sixth of the association runs
+alongside lost sleep, and most of it remains. Late-night use appears harmful on its own (0.21 lower
+mean GPA), but among students with similar daily use the two lines in
+Figure~\ref{fig:research-question}a overlap, and its coefficient shrinks to $-0.01$: late-night
+use matters only because heavy users are more often online late at night.
+
+\paragraph{Social interactions.} The dataset has no direct measure of social interactions, so we
+treated its only social variable, social comparison frequency, as the outcome. It shows no
+relationship with social media use at all. The distribution of social comparison is almost identical
+in every usage band (Figure~\ref{fig:research-question}b); its rank correlation with daily usage,
+weekend usage, sleep, mental health, stress and GPA is at most 0.013 in absolute value (all
+$p \geq 0.45$); and its association with platform, late-night use, device, gender and academic level
+is negligible (Cram\'er's $V \leq 0.041$, all $p \geq 0.24$). As a final test, we tried to predict
+social comparison from all ten other inputs (Table~\ref{tab:comparison}): neither a logistic
+regression nor a random forest does better than guessing from the class frequencies.
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Predicting social comparison frequency (five classes) from the other ten inputs: 5-fold
+           CV on the training split (mean $\pm$ s.d.). Chance-level balanced accuracy is 0.20.}
+  \label{tab:comparison}
+  \begin{tabular}{lcc}
+    \toprule
+    Model & Balanced accuracy & Macro F1 \\
+    \midrule
+    Random guessing (class frequencies) & 0.207 $\pm$ 0.013 & 0.207 $\pm$ 0.013 \\
+    Logistic regression (class-weighted) & 0.192 $\pm$ 0.017 & 0.168 $\pm$ 0.010 \\
+    Random forest (class-weighted)       & 0.181 $\pm$ 0.016 & 0.171 $\pm$ 0.012 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Answer.} In this data, heavier social media use is strongly associated with lower academic
+performance, in a steady dose--response pattern that holds across academic levels and is only
+partly explained by lost sleep. For social interactions, the data cannot support a conclusion: the
+one available social variable behaves like random noise with respect to every other variable, which
+suggests it was not collected or generated in a way that reflects real behaviour. Answering this
+half of the question requires data that measures social interactions directly
+(Section~\ref{sec:limitations}).
+
 \subsection{Bias Audit}
 
 A screen that works worse for some groups of students could direct support unfairly. We therefore
@@ -974,6 +1050,13 @@ to \texttt{models/}, where it must pass the same tests and performance gate as a
 %===========================================================================================
 \section{Discussion of the Results}
 
+\paragraph{The original question is only half answerable with this data.} The link between social
+media use and academic performance is clear and consistent (Section~\ref{sec:research-question}),
+but the social half of the question cannot be answered: the dataset contains no measure of social
+interactions, and its only social variable, social comparison, is unrelated to anything else. Rather
+than present a weak proxy as an answer, we report this as a finding about the data, and we broadened
+the project to the outcomes the data does measure well: stress, mental health and overall impact.
+
 \paragraph{The data has a simple, mostly linear structure.} Three independent observations point the
 same way: the SVMs selected a linear kernel for every target; the boosted trees selected trees of
 depth 1 or 2, i.e.\ (almost) additive models without interactions; and no flexible model, nor the
@@ -1028,11 +1111,15 @@ before they inform real decisions.
 
 %===========================================================================================
 \section{Limitations and Future Work}
+\label{sec:limitations}
 
 \paragraph{Limitations.}
 \begin{itemize}
   \item \textbf{Data:} a single cross-sectional, self-reported survey of unknown provenance; results
         are associations, not causal effects, and may not generalise to other student populations.
+  \item \textbf{No measure of social interactions:} the dataset cannot answer the social half of the
+        research question. Its only social variable, social comparison frequency, is unrelated to
+        every other variable, which also casts doubt on how that column was collected.
   \item \textbf{Confounding of usage and sleep:} daily usage and sleep duration are strongly
         correlated ($r = -0.72$), so the models cannot separate the effect of social media itself
         from that of the sleep it displaces.
@@ -1063,8 +1150,9 @@ before they inform real decisions.
   \item Harden the cloud deployment: a fixed address (Elastic IP) and domain name, HTTPS through a
         reverse proxy, and authentication for users.
   \item Collect longitudinal data (the same students over time) to study whether changes in usage
-        precede changes in wellbeing, and include factors the survey lacks, such as workload, social
-        support and the type of content consumed.
+        precede changes in wellbeing, and include factors the survey lacks: direct measures of social
+        interactions (time spent with friends in person, loneliness, social support), workload and
+        the type of content consumed.
   \item \textbf{Future research:} model the four outcomes jointly (multi-output or multi-task
         learning) since they are strongly related; use causal-inference methods to disentangle
         usage from sleep; and explore personalised, counterfactual feedback (``what would change if
@@ -1085,8 +1173,10 @@ including every student reporting a negative impact, while wrongly flagging only
 with no meaningful differences between the gender and academic-level groups we could assess. Across
 all models, the same conclusion emerged: daily social media time and sleep duration explain nearly
 everything that can be predicted, in a largely linear way, while the platform, device and demographic
-details add little. Simple, interpretable models are therefore sufficient, and efforts to support
-student wellbeing are best focused on reducing daily usage and protecting sleep.
+details add little. On the original research question, heavier daily use is strongly associated with lower
+GPA (3.79 for up to 2 hours a day versus 2.88 above 8 hours), while the effect on social interactions
+cannot be assessed with this dataset. Simple, interpretable models are therefore sufficient, and
+efforts to support student wellbeing are best focused on reducing daily usage and protecting sleep.
 
 %===========================================================================================
 \begin{thebibliography}{99}
