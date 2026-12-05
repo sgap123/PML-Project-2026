@@ -68,7 +68,7 @@ class BaseModel(BaseEstimator):
     def fit(self, X: pd.DataFrame, y: Any, **fit_params: Any) -> Self:
         """Fit preprocessing and the estimator on the approved input columns."""
 
-        estimator = self.estimator or self.__class__.estimator
+        estimator = self.estimator if self.estimator is not None else self.__class__.estimator
 
         if estimator is None:
             raise TypeError(
