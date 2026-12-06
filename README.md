@@ -28,7 +28,7 @@ tests/                   API, model and unit tests
 report/                  Final report (LaTeX source, figures, PDF)
 .devcontainer/           VS Code dev container configuration
 .github/workflows/       CI/CD pipeline
-.pre-commit-config.yaml  Git hooks (see CONTRIBUTING.md)
+.pre-commit-config.yaml  Git hooks (see Git hooks below)
 pyproject.toml           Dependencies (edit with uv add / uv remove)
 uv.lock                  Locked dependency versions
 requirements.txt         Generated from uv.lock (do not edit by hand)
@@ -36,38 +36,44 @@ Dockerfile               Image used by the dev container, the API and the UI
 compose.yaml             Runs the API and the UI together
 ```
 
-## Setup
+## Development environment
 
-Requires Python 3.11 and [uv](https://docs.astral.sh/uv/).
+This section explains what the dev container and the Git hooks do for you, so
+the [workflow](#day-to-day-workflow) below only lists the steps you do yourself.
 
-### Option 1: Dev container (recommended)
+### The dev container (recommended)
 
-1. Open the repository in VS Code with the **Dev Containers** extension installed.
-2. Click the remote button in the bottom-left corner and select **Reopen in Container**.
-
-How the container works:
+Open the repository in VS Code with the **Dev Containers** extension installed,
+click the remote button in the bottom-left corner and select **Reopen in
+Container**.
 
 - **Your project folder is mounted live at `/workspace`.** Edits in the
   container show up on your drive and the other way round. Rebuilding does not
   delete your files.
-- **Packages and Git hooks are installed on every start.** The container runs
-  `uv sync` and `pre-commit install` each time it starts, so after a `git pull`
-  you only need to restart it to get teammates' new packages.
 - **Packages live in `/opt/venv`.** Choose `/opt/venv/bin/python` as the
   notebook kernel.
+- **Every time it starts, it runs `uv sync` and `pre-commit install`.** Your
+  packages match `uv.lock` and the [Git hooks](#git-hooks) are installed.
+- **uv is installed, and the Git hooks need it.** Run Git from the container
+  terminal, or from VS Code's Source Control panel while connected to the
+  container. Don't use a terminal on your own machine.
 - **Port 8000 is forwarded**, so the API is reachable from your browser at
   http://localhost:8000.
-- **Commit from the container terminal.** Some Git hooks need uv, which is
-  installed in the container.
 
-### Option 2: Local
+### Local setup (without the container)
+
+With Python 3.11 and [uv](https://docs.astral.sh/uv/):
 
 ```bash
 uv sync                       # creates .venv with the exact locked versions
-uv run pre-commit install     # installs the Git hooks (once per clone)
+uv run pre-commit install     # installs the Git hooks
 ```
 
-Without uv, use the generated `requirements.txt`:
+Choose the project's `.venv` as the notebook kernel. When a pull changes
+`.pre-commit-config.yaml`, run `uv run pre-commit install` again (the container
+does this for you).
+
+Without uv, install from the generated `requirements.txt`:
 
 ```bash
 python3.11 -m venv .venv
@@ -76,11 +82,49 @@ pip install -r requirements.txt
 pre-commit install
 ```
 
-Choose the project's `.venv` as the notebook kernel.
+The `uv-sync` hook then fails after every pull and branch switch, so run
+`pip install -r requirements.txt` again yourself.
 
-## Managing packages
+### Git hooks
 
-Packages are managed with uv, not pip.
+Git runs the hooks in [`.pre-commit-config.yaml`](.pre-commit-config.yaml)
+automatically:
+
+| Hook | Runs on | What it does |
+|---|---|---|
+| `uv-sync` | `git pull`, `git switch`, `git checkout`, rebase | Runs `uv sync`, which installs teammates' package changes |
+| `uv-lock` | `git commit` | Fails the commit if `uv.lock` doesn't match `pyproject.toml` |
+| `uv-export` | `git commit` | Regenerates `requirements.txt` from `uv.lock` |
+| `no-commit-to-branch` | `git commit` | Blocks commits while you are on `main` |
+| `no-push-to-main` | `git push` | Blocks pushing to `main`, including `git push origin <branch>:main` and force-pushes |
+
+Because of `uv-sync`, you don't need to run `uv sync` after pulling. The
+exception is a pull that stops on a merge conflict: the hook doesn't run, so
+run `uv sync` yourself once the conflict is resolved.
+
+**Don't use `--no-verify`** to skip the hooks. See
+[`CONTRIBUTING.md`](CONTRIBUTING.md#-rules-for-main) for why.
+
+## Day-to-day workflow
+
+[`CONTRIBUTING.md`](CONTRIBUTING.md) has the full branch, commit and pull
+request rules. In short:
+
+1. **Start a branch from the latest `main`:**
+   ```bash
+   git switch main
+   git pull origin main          # uv-sync installs any new packages
+   git switch -c feat/my-change
+   ```
+2. **Make your changes.** Add or remove packages with uv, not pip (see
+   [Managing packages](#managing-packages)).
+3. **Commit** with a Conventional Commit message. If `uv-export` updated
+   `requirements.txt`, the commit stops: run `git add requirements.txt` and
+   commit again.
+4. **Push your branch** (`git push -u origin feat/my-change`) and open a pull
+   request against `main`.
+
+### Managing packages
 
 | Task | Command |
 |---|---|
@@ -88,15 +132,13 @@ Packages are managed with uv, not pip.
 | Add a specific version | `uv add "scikit-learn==1.5.2"` |
 | Remove a package | `uv remove seaborn` |
 | Upgrade one package | `uv lock --upgrade-package pandas && uv sync` |
-| Get teammates' new packages | `uv sync` (or restart the container) |
+| Get teammates' new packages | Automatic on `git pull` (the `uv-sync` hook) |
 
 **Don't use `pip install` or `uv pip install`.** They don't record the package,
 and the next `uv sync` removes it.
 
 When you add or remove a package, commit `pyproject.toml`, `uv.lock` and
-`requirements.txt` together. If the pre-commit hook updates `requirements.txt`,
-the commit stops: run `git add requirements.txt` and commit again. A Git hook
-also runs `uv sync` after every `git pull`, `git checkout` and rebase.
+`requirements.txt` together.
 
 A saved model only loads with the scikit-learn version that trained it.
 `uv.lock` keeps that version the same for everyone.

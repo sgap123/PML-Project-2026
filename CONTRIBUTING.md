@@ -34,20 +34,10 @@ respect.
 
 ### Git hooks
 
-Git hooks in [`.pre-commit-config.yaml`](.pre-commit-config.yaml) enforce the
-first rule on your machine:
-
-| Hook | What it does |
-|---|---|
-| `no-commit-to-branch` | Blocks `git commit` while you are on `main` |
-| `no-push-to-main` | Blocks pushing to `main`, including `git push origin <branch>:main` and force-pushes |
-| `uv-lock`, `uv-export` | Keep `uv.lock` and `requirements.txt` in sync with `pyproject.toml` |
-| `uv-sync` | Installs teammates' package changes after a pull, checkout or rebase |
-
-The dev container installs the hooks every time it starts. Outside the
-container, run `uv run pre-commit install` once per clone. If you already have a
-clone, run it again after pulling a change to `.pre-commit-config.yaml` (or
-restart the container).
+Two Git hooks enforce the first rule on your machine: `no-commit-to-branch`
+blocks commits while you are on `main`, and `no-push-to-main` blocks pushing to
+`main`. The [README](README.md#git-hooks) lists all the hooks and explains how
+they are installed.
 
 **Don't use `--no-verify`** to get around the hooks. The hooks only run on your
 own machine, so `main` should also be protected on GitHub (Settings → Branches →
