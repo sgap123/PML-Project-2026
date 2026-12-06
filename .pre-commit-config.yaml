@@ -1,9 +1,15 @@
 # `pre-commit install` installs all of these hook types
-default_install_hook_types: [pre-commit, post-merge, post-checkout, post-rewrite]
+default_install_hook_types: [pre-commit, pre-push, post-merge, post-checkout, post-rewrite]
 # Hooks without their own `stages` only run on commit
 default_stages: [pre-commit]
 
 repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: no-commit-to-branch   # blocks commits while on main (defaults: main, master)
+        args: [--branch, main]
+
   - repo: https://github.com/astral-sh/uv-pre-commit
     rev: 0.13.8   # keep in sync with the uv version in the Dockerfile
     hooks:
@@ -21,3 +27,12 @@ repos:
         pass_filenames: false
         always_run: true
         stages: [post-merge, post-checkout, post-rewrite]
+
+      # Block pushing to main from any local branch (e.g. `git push origin feat:main`); use a PR instead
+      - id: no-push-to-main
+        name: no push to main
+        entry: bash -c 'if [ "$PRE_COMMIT_REMOTE_BRANCH" = "refs/heads/main" ]; then echo "Pushing to main is blocked. Push your branch and open a pull request."; exit 1; fi'
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

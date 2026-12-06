@@ -24,10 +24,7 @@ Always prefix your branch name with the type of work being done, followed by a s
 
 ### 2. Create a Separate Branch for Every Piece of Work
 
-Do not make changes directly on `main`. For each feature, fix, documentation
-update, or other task, start a new branch from the latest `main` branch. Keep
-each branch focused on one task, and open a pull request from that branch when
-the work is ready.
+Do not make changes directly on `main`. For each feature, fix, documentation update, or other task, start a new branch from the latest `main` branch. Keep each branch focused on one task, and open a pull request from that branch when the work is ready.
 
 For example:
 
@@ -37,8 +34,9 @@ git pull origin main
 git switch -c feat/stress-score-imputer
 ```
 
-After the pull request is merged, switch back to `main` and update it before
-creating a separate branch for your next task:
+Git hooks in `.pre-commit-config.yaml` enforce this. Committing on `main` and pushing to `main` (including `git push origin <branch>:main`) are both blocked. The devcontainer installs the hooks every time it starts. Outside the container, run `pre-commit install` once. Don't use `--no-verify` to get around them.
+
+After the pull request is merged, switch back to `main` and update it before creating a separate branch for your next task:
 
 ```bash
 git switch main
