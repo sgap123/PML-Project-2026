@@ -1,0 +1,1206 @@
+\documentclass{article}
+
+% Language setting
+\usepackage[english]{babel}
+
+% Set page size and margins
+\usepackage[letterpaper,top=2cm,bottom=2cm,left=3cm,right=3cm,marginparwidth=1.75cm]{geometry}
+
+% Useful packages
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{microtype}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[colorlinks=true, allcolors=blue]{hyperref}
+
+\graphicspath{{figures/}}
+\setcounter{tocdepth}{2}
+\setlength{\emergencystretch}{2em}
+
+% One author block: name on top, email below
+\newcommand{\member}[2]{%
+  \begin{tabular}[t]{@{}c@{}}
+    \textbf{#1}\\[2pt]
+    \small\texttt{#2}
+  \end{tabular}}
+
+\newcommand{\repo}{\url{https://github.com/sgap123/PML-Project-2026}}
+
+\title{Predicting Student Wellbeing from Social Media Use and Lifestyle Factors \\[0.5em]
+\large PML -- Final Project Report}
+
+\author{%
+  \begin{tabular}{cc}
+    \member{Chia Eng Wah Raymond}{raymond\_chia@mymail.sutd.edu.sg} &
+    \member{Lee Eik Shern}{eikshern\_lee@mymail.sutd.edu.sg} \\[2.5em]
+    \member{Saurav Ghante Anantha P}{saurav\_ghante@mymail.sutd.edu.sg} &
+    \member{Terezie Kladivova}{terezie\_kladivova@mymail.sutd.edu.sg} \\[2.5em]
+    \multicolumn{2}{c}{\member{Wong Jun Ming Ivan}{ivan\_wong@mymail.sutd.edu.sg}}
+  \end{tabular}\\[6em]
+  \Large SUTD
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+\newpage
+
+%===========================================================================================
+\section*{Executive Summary}
+\addcontentsline{toc}{section}{Executive Summary}
+
+\paragraph{Project.}
+Heavy social media use among students is widely linked to poorer sleep, higher stress and
+weaker academic performance. We built an \emph{early-warning screen}: given eleven facts about a
+student's social media habits, sleep and demographics, it predicts four wellbeing outcomes, namely
+a mental health index, GPA, a perceived stress score, and whether the student's self-reported
+overall impact of social media is \emph{Beneficial}, \emph{Neutral} or \emph{Negative}. Students
+flagged as \emph{Neutral} or \emph{Negative} (``at risk'') could be offered wellbeing support
+earlier. We used a public survey of 4{,}500 students~\cite{kaggle}.
+
+\paragraph{Approach.}
+All models share one data split (80\% training, 20\% held-out test), one preprocessing pipeline
+and one model interface. We compared trivial baselines with linear regression, multinomial
+logistic regression, support vector machines, gradient boosted trees (XGBoost-style) and random
+forests / extra trees, most implemented from scratch. Hyperparameters and the final model for each
+outcome were chosen by 5-fold cross-validation on the training data only; the test set was used
+once, at the end. The selected models are served by a FastAPI service with a Streamlit interface,
+packaged with Docker and deployed on AWS EC2 by a GitHub Actions CI/CD pipeline that tests the
+models before every release. The screen can be tried at
+\url{http://16.179.251.194:8501}.
+
+\paragraph{Results.}
+On the held-out test set, every selected model clearly beats its baseline:
+\begin{itemize}
+  \item \textbf{Mental health index} (SVR): RMSE 5.99 vs.\ 12.80 for the baseline, $R^2 = 0.78$.
+  \item \textbf{GPA} (random forest): RMSE 0.27 vs.\ 0.39, $R^2 = 0.50$.
+  \item \textbf{Perceived stress} (linear regression): RMSE 4.49 vs.\ 7.10, $R^2 = 0.60$.
+  \item \textbf{Overall impact} (random forest): macro F1 0.75 vs.\ 0.30. As a screen, it flags
+        67\% of at-risk students (including all 33 \emph{Negative} students) with 83\% precision,
+        and wrongly flags only 3\% of \emph{Beneficial} students.
+\end{itemize}
+Test scores match the cross-validation scores closely, so the results are not an artefact of
+model selection. A bias audit found no meaningful differences in recall or error rates between
+gender or academic-level groups, although the smallest groups are too small to be conclusive.
+
+\paragraph{Key findings.}
+Two features carry almost all of the predictive information: \textbf{daily social media use} and
+\textbf{sleep duration}. Each extra hour of daily use is associated with 3.0 points lower mental
+health, 0.09 lower GPA and 1.6 points higher stress; extra sleep is associated with the opposite.
+Platform, device, gender and academic level add almost nothing. The relationships are largely
+linear: flexible models (boosted trees, random forests, RBF kernels) did not outperform linear
+models in any meaningful way. On the original research question: mean GPA falls steadily from 3.79
+for students using social media up to 2 hours a day to 2.88 above 8 hours, whereas social comparison,
+the dataset's only social variable, is unrelated to usage, platform or any outcome.
+
+\paragraph{Recommendations.}
+(1)~Use the screen to \emph{prioritise outreach}, not to diagnose: the results are associations
+from self-reported survey data, not causal effects. (2)~Interventions and messaging should focus
+on reducing daily usage time and protecting sleep, rather than on specific platforms or devices.
+(3)~If missing an at-risk student is costlier than a false alarm, prefer the class-weighted
+logistic regression, which detects more minority-class students, or lower the decision threshold.
+(4)~Before real use, validate the screen on an independent, well-documented student population.
+
+\newpage
+\tableofcontents
+\vspace{2em}
+
+%===========================================================================================
+\section{Background and Introduction}
+
+Social media is part of almost every student's daily life. A growing body of work links heavy use,
+especially at night, to shorter and poorer sleep, more anxiety and stress, and weaker academic
+performance; Haidt's \emph{The Anxious Generation}~\cite{haidt} and the movement around it~\cite{tag}
+have brought this debate to schools and parents. For a school or university, the practical question
+is not only \emph{whether} social media affects students, but \emph{which} students are likely to be
+struggling, so that support can be offered before problems escalate.
+
+Wellbeing problems are often noticed late, for example after grades have already dropped. Habits
+such as daily screen time and sleep are, by contrast, easy to ask about in a short questionnaire.
+If these habits predict wellbeing outcomes reliably, a simple, low-cost screen could direct
+counselling resources to the students who need them most, and could tell students which of their
+own habits are most strongly associated with how they feel and perform.
+
+Our project proposal asked: \emph{how does social media usage affect the academic performance and
+social interactions of students?} The dataset measures academic performance directly (GPA), but,
+despite its description, it contains no direct measure of social interactions: its only social
+variable is how often students compare themselves with others online. We therefore answer the
+question in two parts (Section~\ref{sec:research-question}): how usage relates to GPA, and whether
+usage is related to social comparison. Because the data is a single survey, we can measure
+associations, not causal effects. The dataset also records stress, mental health and a self-reported
+overall impact of social media, which allows a practical follow-up question: \emph{can these
+outcomes be predicted well enough to support an early-warning screen?} We contribute:
+\begin{itemize}
+  \item a reproducible modelling pipeline with a shared data split, preprocessing and model
+        interface;
+  \item from-scratch implementations and a systematic comparison of six model families on four
+        prediction tasks;
+  \item an analysis of the original research question: the dose--response relationship between
+        daily usage and GPA, and a test of whether usage is related to social comparison;
+  \item an evaluation on held-out data, including precision--recall analysis, feature importance and
+        a bias audit;
+  \item a deployed prototype: a FastAPI prediction service with a Streamlit interface, packaged with
+        Docker and released through a GitHub Actions CI/CD pipeline with automated model tests.
+\end{itemize}
+
+% Related work (rubric item 3) is only required if a new model is proposed. We apply established
+% algorithms, so this section is omitted; the relevant background is cited where used.
+
+%===========================================================================================
+\section{Problem Formulation and Solution Overview}
+\label{sec:problem}
+
+\paragraph{Inputs.} For each student $i$ we observe a feature vector $x_i$ of eleven survey answers
+(Section~\ref{sec:features}): age, gender, academic level, primary platform, device type, daily
+usage hours, extra weekend hours, late-night usage, social comparison frequency, sleep duration and
+sleep quality.
+
+\paragraph{Outputs.} We learn four separate prediction functions:
+\begin{itemize}
+  \item three \textbf{regression} tasks, $f_t(x) \in \mathbb{R}$, for
+        $t \in \{$\texttt{mental\_health\_index}, \texttt{academic\_performance\_gpa},
+        \texttt{perceived\_stress\_score}$\}$;
+  \item one three-class \textbf{classification} task, $g(x) \in \{$\emph{Beneficial},
+        \emph{Neutral}, \emph{Negative}$\}$ for \texttt{overall\_impact}.
+\end{itemize}
+The four outcomes are never used as inputs for one another: at screening time they are exactly
+what is unknown, so using them would leak outcome information into the models.
+
+\paragraph{Objectives.} Regression models are selected by root mean squared error (RMSE). The
+classifier is selected by macro F1, because the classes are highly imbalanced and the rare
+\emph{Negative} and \emph{Neutral} classes matter most (Section~\ref{sec:metrics}). For the
+screening use case we also report how many \emph{at-risk} students (\emph{Negative} or
+\emph{Neutral}) are flagged, and how many \emph{Beneficial} students are wrongly flagged.
+
+\paragraph{Solution overview.} The pipeline proposed at the start of the project was
+\begin{center}
+ingest $\rightarrow$ validate $\rightarrow$ split $\rightarrow$ preprocess $\rightarrow$ train
+$\rightarrow$ tune $\rightarrow$ select $\rightarrow$ test once $\rightarrow$ save $\rightarrow$
+predict.
+\end{center}
+We implemented it as follows: the dataset is downloaded and validated; one stratified train/test
+split is saved and shared by all models; every model is wrapped in a common \texttt{BaseModel} that
+applies a configurable preprocessing pipeline; hyperparameters and the final model per target are
+selected by grid search with 5-fold cross-validation on the training split only; the selected models
+are evaluated once on the test split; and the fitted pipelines are saved and served by an API.
+Instead of a separate validation split, we used cross-validation, because with 4{,}500 rows holding
+out a further validation set would leave too little training data.
+
+%===========================================================================================
+\section{Dataset}
+
+We use the \emph{Impact of Social Media on Life} dataset from Kaggle~\cite{kaggle}
+(\texttt{Social\_media\_impact\_on\_life.csv}): survey records of 4{,}500 students, with 16 columns.
+There are no duplicate rows or student IDs. Missing values occur only in two outcomes:
+\texttt{perceived\_stress\_score} (46 rows) and \texttt{academic\_performance\_gpa} (85 rows). We
+chose this dataset because it combines usage habits, sleep and several wellbeing outcomes for the
+same students, which lets us study all of them with one set of inputs.
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Variables in the dataset.}
+  \label{tab:variables}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lll}
+    \toprule
+    Group & Variable & Values \\
+    \midrule
+    Demographics & Age & 15--26 years (mean 18.7) \\
+                 & Gender & Female 2{,}234, Male 2{,}051, Non-Binary 122, Prefer not to say 93 \\
+                 & Academic level & High School 1{,}477, Undergraduate 2{,}777, Postgraduate 246 \\
+    Usage        & Primary platform & Instagram, TikTok, YouTube, Snapchat, Reddit, X, LinkedIn \\
+                 & Device type & Laptop/PC, Smartphone, Tablet \\
+                 & Daily usage hours & 0.9--14.0 (mean 5.3) \\
+                 & Weekend extra hours & 0.0--4.5 (mean 1.8) \\
+                 & Late-night usage & yes 2{,}644 / no 1{,}856 \\
+                 & Social comparison frequency & Never, Rarely, Sometimes, Frequently, Always \\
+    Sleep        & Sleep duration hours & 3.0--10.5 (mean 6.7) \\
+                 & Sleep quality score & 1--5 (mean 2.5) \\
+    \midrule
+    Outcomes     & Mental health index & 32--98 (mean 79.9) \\
+                 & Academic performance GPA & 1.9--4.0 (mean 3.43), 85 missing \\
+                 & Perceived stress score & 0--40 (mean 13.5), 46 missing \\
+                 & Overall impact & Beneficial 3{,}681, Neutral 654, Negative 165 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\subsection{Exploratory Data Analysis}
+
+All exploration was done on the training split only (\texttt{notebooks/student\_impact\_EDA.ipynb}),
+so that it could not influence the test evaluation. Four findings shaped our modelling choices.
+
+\paragraph{Strong class imbalance.} 81.8\% of students report a \emph{Beneficial} overall impact,
+14.5\% \emph{Neutral} and only 3.7\% \emph{Negative} (Figure~\ref{fig:class-balance}). A classifier
+that always predicts \emph{Beneficial} is 82\% accurate but useless as a screen. This led us to use
+macro F1 for model selection, to stratify the train/test split on this target, and to experiment
+with class weighting.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.6\textwidth]{class_balance}
+  \caption{Distribution of \texttt{overall\_impact}. The rare classes are the ones a screen must
+           detect.}
+  \label{fig:class-balance}
+\end{figure}
+
+\paragraph{Usage and sleep dominate.} Daily usage hours, sleep duration and sleep quality are strongly
+associated with every outcome (Figure~\ref{fig:correlations}). For example, daily usage has a Spearman
+correlation of $-0.80$ with the mental health index and $+0.70$ with stress. Age and weekend extra
+hours show no association. Among the categorical features, late-night usage has the strongest
+association (Cram\'er's $V = 0.22$ with overall impact), while platform, gender, device and social
+comparison show almost none ($V < 0.04$).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\textwidth]{correlations}
+  \caption{Spearman correlation between the numeric features and the regression targets
+           (training split).}
+  \label{fig:correlations}
+\end{figure}
+
+\paragraph{The informative features are correlated with each other.} Daily usage is strongly
+correlated with sleep duration ($r = -0.72$) and sleep quality ($r = -0.68$): heavier users sleep
+less and worse. We therefore expected that sleep quality and late-night usage might add little once
+daily usage and sleep duration are known, and that individual coefficients of these features must be
+interpreted with care.
+
+\paragraph{Clean data with few missing values.} Feature distributions are compact with no extreme
+outliers, so no outlier removal or transformations were needed. Fewer than 2\% of rows miss an
+outcome, so we simply drop rows with a missing target when training that target's model, rather than
+imputing outcomes. A PCA experiment did not reveal additional structure, so we kept the original,
+interpretable features.
+
+\subsection{Features}
+\label{sec:features}
+
+All eleven survey inputs are used as features, defined once in \texttt{notebooks/config.py}
+(\texttt{INPUT\_FEATURES}) and enforced by the model interface:
+\begin{itemize}
+  \item \textbf{numeric:} age, daily usage hours, weekend extra hours, sleep duration hours, sleep
+        quality score;
+  \item \textbf{categorical:} gender, primary platform, device type, academic level, social
+        comparison frequency;
+  \item \textbf{boolean:} late-night usage.
+\end{itemize}
+We deliberately did no automatic feature selection: the feature set is small, and keeping all
+features lets the models and the importance analysis (Section~\ref{sec:importance}) show which
+habits matter. Student ID is excluded, and so are the outcomes (Section~\ref{sec:problem}). As
+feature engineering we tried degree-2 polynomial and interaction terms for linear regression; they
+did not improve cross-validated error and were not selected.
+
+\subsection{Preprocessing}
+
+Preprocessing is implemented once, as a scikit-learn transformer called
+\texttt{ConfigurablePreprocessor}, built on a \texttt{ColumnTransformer}
+(file \texttt{notebooks/lib/preprocessing.py}):
+\begin{itemize}
+  \item \textbf{numeric features:} missing-value imputation (median by default, mean as an option),
+        optional polynomial features, optional standardisation;
+  \item \textbf{categorical features:} most-frequent imputation, then one-hot encoding with fixed,
+        known categories, the first category dropped (to avoid perfectly collinear columns), and
+        unknown categories ignored at prediction time;
+  \item \textbf{boolean features:} most-frequent imputation and 0/1 encoding.
+\end{itemize}
+The options (imputation strategy, scaling, polynomial degree) are hyperparameters, so they are tuned
+together with each model. Scaling is enabled for scale-sensitive models (SVMs, logistic regression).
+Because preprocessing is part of each model's pipeline, it is re-fitted inside every
+cross-validation fold, which prevents information from the validation fold leaking into training.
+At prediction time, missing inputs are imputed in the same way, so the API can accept incomplete
+answers.
+
+\paragraph{Train/test split.} One 80/20 split is generated by
+\texttt{python -m notebooks.lib.data.splitting}, stratified on \texttt{overall\_impact} with a fixed
+seed (42), and stored as row indices in \texttt{data/splits/}. Every notebook uses the same indices,
+so all models are compared on identical data. After dropping rows with a missing target, the training
+split has 3{,}600 rows for mental health and overall impact, 3{,}533 for GPA and 3{,}564 for stress;
+the test split has 900, 882 and 890 rows respectively.
+
+%===========================================================================================
+\section{Methodology}
+
+\subsection{Evaluation Metrics}
+\label{sec:metrics}
+
+\paragraph{Regression.} We select models by \textbf{RMSE}, which is in the target's units and
+penalises large errors, which are the most harmful for a screen. We also report \textbf{MAE} (average
+absolute error, less sensitive to outliers) and $\boldsymbol{R^2}$ (the share of variance explained;
+$R^2 = 0$ for always predicting the mean).
+
+\paragraph{Classification.} Accuracy is misleading under our class imbalance
+(Figure~\ref{fig:class-balance}): a trivial model is already 82\% accurate. We select by \textbf{macro F1}, the unweighted
+mean of the per-class F1 scores, so the rare \emph{Negative} and \emph{Neutral} classes count as much
+as \emph{Beneficial}. We also report \textbf{balanced accuracy} (mean per-class recall), accuracy,
+macro precision, per-class precision and recall, the confusion matrix, and one-vs-rest
+\textbf{precision--recall curves} with average precision (AP). For the screening use case, we treat
+\emph{Negative} or \emph{Neutral} as ``at risk'' and report the share of at-risk students flagged
+(\emph{screen recall}), the share of flags that are correct (\emph{screen precision}) and the share
+of \emph{Beneficial} students wrongly flagged (\emph{false-alarm rate}).
+
+\paragraph{Protocol.} All model selection uses 5-fold cross-validation (CV) on the training split
+only; we report the mean $\pm$ standard deviation across folds. The test split is used once, for the
+final evaluation of the selected models.
+
+\subsection{BaseModel Architecture}
+
+To make models interchangeable, every model is wrapped in a shared scikit-learn estimator,
+\texttt{BaseModel} (file \texttt{notebooks/lib/base.py}), with two components:
+\begin{itemize}
+  \item a \texttt{preprocessor} (a \texttt{ConfigurablePreprocessor}), and
+  \item an \texttt{estimator}, any object with \texttt{fit} and \texttt{predict} (and optionally
+        \texttt{predict\_proba}), such as our from-scratch \texttt{LinearRegression}.
+\end{itemize}
+\texttt{BaseModel.fit} first validates that the input columns are exactly \texttt{INPUT\_FEATURES}
+(rejecting missing, extra or duplicate columns, which prevents outcome leakage), then builds a
+scikit-learn \texttt{Pipeline} of fresh clones of the preprocessor and estimator and fits it.
+\texttt{predict} and \texttt{predict\_proba} apply the same validation and delegate to the pipeline;
+these methods are marked \texttt{final} so subclasses cannot change the shared behaviour. Because
+\texttt{BaseModel} exposes its components' parameters (e.g.\ \texttt{estimator\_\_C},
+\texttt{preprocessor\_\_scale\_numeric}), one \texttt{GridSearchCV} call tunes preprocessing and model
+hyperparameters together. \texttt{save()} stores the fitted pipeline with \texttt{joblib}.
+
+A lesson from deployment: a saved pipeline stores a \emph{reference} to its estimator class, not the
+class's code. Estimators first defined in notebook cells could therefore not be loaded by the API.
+All custom estimators were moved into importable modules under \texttt{notebooks/lib/}, after which
+every saved model loads outside the notebooks.
+
+\subsection{Models}
+
+We compared six model families, chosen to range from trivial to highly flexible, so that we could
+tell whether flexibility helps on this data. Unless stated otherwise, models were implemented from
+scratch in NumPy and wrapped in \texttt{BaseModel}. Hyperparameter search spaces and the selected
+values are in Section~\ref{sec:tuning}.
+
+\subsubsection{Baselines}
+A \textbf{mean baseline} always predicts the training mean of a regression target, and a
+\textbf{majority-class baseline} always predicts \emph{Beneficial}. They ignore the inputs and define
+the minimum performance any useful model must beat.
+
+\subsubsection{Linear regression}
+Ordinary least squares, $\hat{y} = \beta_0 + \sum_j \beta_j x_j$, with coefficients minimising the
+sum of squared errors, computed with a least-squares solver (\texttt{numpy.linalg.lstsq}). We tried it
+first because it is fast and fully interpretable: each coefficient is the expected change in the
+outcome per unit of a feature, holding the others fixed.
+
+\subsubsection{Multinomial logistic regression}
+For \texttt{overall\_impact}, a softmax model computes a score $z_k = w_k^\top x + b_k$ per class and
+predicts $P(y = k \mid x) = \exp(z_k) / \sum_m \exp(z_m)$. Weights are learned by batch gradient
+descent on the cross-entropy loss with an L2 penalty. To address class imbalance, the loss can weight
+each sample by a per-class weight, so that errors on rare classes cost more. It is the natural
+interpretable baseline for multi-class problems.
+
+\subsubsection{Support vector machines (SVR and SVC)}
+SVR fits a function that is as flat as possible while ignoring errors smaller than $\varepsilon$
+(the $\varepsilon$-insensitive loss); SVC finds the separating boundary with the largest
+margin~\cite{svm,svr}. Both are solved in their dual form, where a kernel allows non-linear fits; we
+compared a linear kernel with the RBF kernel $k(x,z) = \exp(-\gamma\lVert x - z\rVert^2)$. Our
+from-scratch implementation solves the dual with L-BFGS-B, folds the bias into the kernel, and handles
+three classes one-vs-rest. Its kernel matrix grows quadratically with the number of rows, so a fit
+takes about 90 seconds; the full grid search therefore used scikit-learn's \texttt{SVR}/\texttt{SVC},
+and our implementation was used to verify the method (untuned macro F1 0.735 vs.\ 0.752 for the
+tuned library SVC).
+
+\subsubsection{Gradient boosted trees (XGBoost-style)}
+To test whether non-linear effects and interactions help, we implemented gradient boosting in the
+style of XGBoost~\cite{xgboost}. Each round fits a regression tree to the gradients $g_i$ and hessians
+$h_i$ of the loss; a node is split where the regularised gain
+\[
+  \tfrac{1}{2}\Bigl[\tfrac{G_L^2}{H_L+\lambda} + \tfrac{G_R^2}{H_R+\lambda}
+                    - \tfrac{G^2}{H+\lambda}\Bigr] - \gamma
+\]
+is largest and positive, leaves predict $w = -G/(H+\lambda)$, and each tree is added scaled by a
+learning rate. Candidate splits come from quantile bins of each feature (XGBoost's \texttt{hist}
+method). We implemented a squared-error regressor and a softmax multi-class classifier, and verified
+the regressor against scikit-learn's histogram gradient boosting with identical settings (equal RMSE
+to four decimals).
+
+\subsubsection{Random forest and extra trees}
+Random forests~\cite{rf} average many decorrelated decision trees trained on bootstrap samples with
+random feature subsets; extra trees~\cite{extratrees} additionally pick split thresholds at random.
+Both are robust, need little tuning and capture interactions. They are thin configurable wrappers
+around scikit-learn's implementations~\cite{sklearn}.
+
+\subsubsection{Stacking ensembles (experiment)}
+Finally, we stacked the tuned models of each target: their out-of-fold predictions were combined by
+a logistic-regression (classification) or ridge (regression) meta-model~\cite{stacking}. This tests
+whether combining models adds information beyond the best single model.
+
+\subsection{Hyperparameter Tuning}
+\label{sec:tuning}
+
+For each model and target we ran an exhaustive grid search (\texttt{GridSearchCV}) with 5-fold CV on
+the training split, scoring by RMSE (regression) or macro F1 (classification), with preprocessing
+options in the same grid. The model family for each target was then chosen by the best mean CV score.
+Table~\ref{tab:tuning} lists the search spaces and the settings selected for the deployed models.
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Hyperparameter search spaces (5-fold CV on the training split) and selected settings.}
+  \label{tab:tuning}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lll}
+    \toprule
+    Model & Search space & Selected \\
+    \midrule
+    Linear regression & imputation \{mean, median\}; polynomial degree \{none, 2\}
+                      & mean imputation, no polynomial terms (all targets) \\
+    Multinomial log.\ reg. & learning rate \{0.01, 0.1, 0.5\}; iterations \{1k, 5k, 10k\};
+                      & rate 0.5, 5k iterations, $\lambda = 10$, \\
+                      & L2 $\lambda$ \{0 \ldots 10\}; class weights (unweighted $\to$ balanced)
+                      & weights Beneficial 0.64, Neutral 1.51, Negative 3.02 \\
+    SVR / SVC         & kernel \{linear, RBF\}; $C$ \{0.1, 1, 10, 100\};
+                      & linear kernel for every target; \\
+                      & $\varepsilon$ \{0.01, 0.1, 1\} (SVR); $\gamma$ \{scale, auto\}; scaled inputs
+                      & mental health: $C = 0.1$, $\varepsilon = 0.01$ \\
+    XGBoost (ours)    & trees \{50, 100, 200\}; learning rate \{0.03, 0.05, 0.1\};
+                      & 200 trees; depth 1 (mental health, stress) \\
+                      & max depth \{1, 2, 3\}; $\lambda$ \{1, 10, 100\}; class weights
+                      & or 2 (GPA, classifier); unweighted \\
+    Random forest / extra trees & number of trees, max depth, min.\ samples per leaf,
+                      & GPA: 100 trees, depth 5, leaf 2, 50\% of features; \\
+                      & share of features per split, class weights
+                      & classifier: 200 trees, depth 5, leaf 3, all features \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+For the multinomial logistic regression, tuning took three rounds. Without class weights, the best
+model recalled only 61\% of \emph{Negative} students. Adding class weights to the grid and selecting
+by macro F1 raised this to 73\% (balanced accuracy 0.78). A third experiment that selected purely by
+\emph{Negative} recall found every \emph{Negative} student, but 80\% of its \emph{Negative} flags were
+false alarms and it never predicted \emph{Neutral} (macro F1 0.43), so it was rejected: optimising
+for one class alone does not make a useful three-class screen.
+
+\subsection{Code and Reproducibility}
+
+All code is in our GitHub repository: \repo. The main components are:
+\begin{itemize}
+  \item \texttt{notebooks/config.py}: features, targets, seed and metrics;
+  \item \texttt{notebooks/lib/}: data download, loading and splitting, preprocessing,
+        \texttt{BaseModel}, evaluation helpers and all custom estimators;
+  \item \texttt{notebooks/*.ipynb}: EDA and one notebook per model family, following a shared
+        template; \texttt{model\_results\_comparison.md} collects their CV results;
+  \item \texttt{app/} and \texttt{ui/}: the FastAPI service and Streamlit interface;
+  \item \texttt{tests/} and \texttt{.github/workflows/ci-cd.yml}: the test suite and the CI/CD
+        pipeline (Section~\ref{sec:cicd});
+  \item \texttt{report/make\_figures.py}: the test evaluation, bias audit and figures in this
+        report; \texttt{report/research\_question.py}: the research-question analysis
+        (Section~\ref{sec:research-question}).
+\end{itemize}
+
+\paragraph{How to run.} The project needs Python 3.11 and the \texttt{uv} package manager; all
+dependencies are pinned in \texttt{pyproject.toml} and \texttt{uv.lock}. A Kaggle API token
+(\texttt{\textasciitilde/.kaggle/kaggle.json}) is required to download the data. From the repository
+root:\par\smallskip
+\noindent\begin{minipage}{\linewidth}
+\begin{verbatim}
+uv sync                                        # install dependencies
+uv run python -m notebooks.lib.data.download   # download the CSV into data/
+uv run python -m notebooks.lib.data.splitting  # create data/splits/
+uv run jupyter lab                             # run the notebooks
+uv run python report/make_figures.py           # test evaluation, figures
+uv run python report/research_question.py      # research-question analysis
+uv run pytest                                  # tests, as run by CI
+docker compose up --build                      # API :8000, UI :8501
+\end{verbatim}
+\end{minipage}\par\smallskip
+Alternatively, the repository includes a VS Code dev container with the same environment.
+
+%===========================================================================================
+\section{Results}
+
+\subsection{Model Comparison}
+
+Table~\ref{tab:cv-regression} and Table~\ref{tab:cv-classification} compare all models by 5-fold CV
+on the training split; Figure~\ref{fig:cv} shows the same results graphically. Training time is a
+single fit of the selected configuration on the full training split on a laptop.
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Regression: 5-fold CV on the training split (mean $\pm$ s.d.). Best per target in bold;
+           $^\ast$ selected model.}
+  \label{tab:cv-regression}
+  \begin{tabular}{llcccc}
+    \toprule
+    Target & Model & RMSE & MAE & $R^2$ & Fit (s) \\
+    \midrule
+    Mental health & Mean baseline     & 12.894 $\pm$ 0.255 & 10.240 & $-0.002$ & -- \\
+                  & Linear regression &  6.119 $\pm$ 0.086 &  4.879 & 0.774 & 0.01 \\
+                  & SVR$^\ast$        & \textbf{6.116} $\pm$ 0.083 & \textbf{4.875} & \textbf{0.775} & 0.14 \\
+                  & XGBoost           &  6.152 $\pm$ 0.084 &  4.924 & 0.772 & 0.13 \\
+                  & Random forest     &  6.169 $\pm$ 0.095 &  4.922 & 0.771 & 0.20 \\
+                  & Extra trees       &  6.189 $\pm$ 0.081 &  4.938 & 0.769 & 0.50 \\
+    \midrule
+    GPA           & Mean baseline     & 0.394 $\pm$ 0.009 & 0.314 & $-0.001$ & -- \\
+                  & Linear regression & 0.274 $\pm$ 0.003 & \textbf{0.222} & 0.515 & 0.01 \\
+                  & SVR               & 0.275 $\pm$ 0.002 & \textbf{0.222} & 0.512 & 2.22 \\
+                  & XGBoost           & 0.275 $\pm$ 0.002 & 0.223 & 0.513 & 0.20 \\
+                  & Random forest$^\ast$ & \textbf{0.274} $\pm$ 0.003 & 0.223 & \textbf{0.515} & 0.13 \\
+                  & Extra trees       & 0.275 $\pm$ 0.003 & 0.223 & 0.514 & 0.53 \\
+    \midrule
+    Stress        & Mean baseline     & 7.063 $\pm$ 0.148 & 5.582 & $-0.001$ & -- \\
+                  & Linear regression$^\ast$ & \textbf{4.492} $\pm$ 0.166 & 3.592 & \textbf{0.595} & 0.01 \\
+                  & SVR               & 4.492 $\pm$ 0.164 & \textbf{3.589} & \textbf{0.595} & 0.11 \\
+                  & XGBoost           & 4.499 $\pm$ 0.138 & 3.601 & 0.594 & 0.09 \\
+                  & Random forest     & 4.518 $\pm$ 0.132 & 3.621 & 0.590 & 0.22 \\
+                  & Extra trees       & 4.518 $\pm$ 0.132 & 3.620 & 0.590 & 0.54 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Classification of \texttt{overall\_impact}: 5-fold CV on the training split (mean $\pm$
+           s.d.). Best per column in bold; $^\ast$ selected model.}
+  \label{tab:cv-classification}
+  \begin{tabular}{lccccc}
+    \toprule
+    Model & Macro F1 & Accuracy & Balanced acc. & Macro precision & Fit (s) \\
+    \midrule
+    Majority-class baseline          & 0.300 $\pm$ 0.002 & 0.818 & 0.333 & 0.273 & -- \\
+    Multinomial logistic regression  & 0.759 $\pm$ 0.029 & 0.890 & \textbf{0.779} & 0.747 & 0.82 \\
+    SVC                              & 0.752 $\pm$ 0.019 & 0.903 & 0.728 & 0.789 & 0.65 \\
+    XGBoost                          & 0.755 $\pm$ 0.016 & 0.903 & 0.726 & 0.793 & 0.57 \\
+    Random forest$^\ast$             & \textbf{0.760} $\pm$ 0.021 & 0.903 & 0.732 & 0.802 & 0.43 \\
+    Extra trees                      & 0.749 $\pm$ 0.020 & \textbf{0.904} & 0.706 & \textbf{0.819} & 0.17 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{cv_comparison}
+  \caption{CV results of all non-baseline models (mean $\pm$ 1 s.d.); the selected model is shown in
+           orange. The error bars of all models overlap for every target.}
+  \label{fig:cv}
+\end{figure}
+
+Every model beats its baseline by a wide margin: for example, RMSE falls by 53\% for mental health and
+macro F1 rises from 0.30 to about 0.76. The differences \emph{between} the models are, however, tiny
+and well within one standard deviation across folds. Following our protocol we select the model with
+the best mean CV score (marked $^\ast$), but in practice the models are tied. The stacking ensembles
+gave only marginal CV gains (RMSE 6.09, 0.274 and 4.48 for the three regression targets; macro F1
+0.755), so we kept the simpler single models.
+
+\subsection{Held-out Test Evaluation}
+
+Table~\ref{tab:test} reports the selected models on the test split, which was used only once.
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Selected models on the held-out test split, compared with their CV score and with the
+           baseline on the same test rows.}
+  \label{tab:test}
+  \begin{tabular}{lllccc}
+    \toprule
+    Target & Model & Metric & CV (train) & Test & Test baseline \\
+    \midrule
+    Mental health (n=900) & SVR & RMSE & 6.116 & \textbf{5.988} & 12.800 \\
+                          &     & $R^2$ & 0.775 & 0.781 & 0.000 \\
+    GPA (n=882)           & Random forest & RMSE & 0.274 & \textbf{0.274} & 0.386 \\
+                          &     & $R^2$ & 0.515 & 0.496 & 0.000 \\
+    Stress (n=890)        & Linear regression & RMSE & 4.492 & \textbf{4.491} & 7.103 \\
+                          &     & $R^2$ & 0.595 & 0.600 & 0.000 \\
+    Overall impact (n=900) & Random forest & Macro F1 & 0.760 & \textbf{0.749} & 0.300 \\
+                          &     & Balanced acc. & 0.732 & 0.716 & 0.333 \\
+                          &     & Accuracy & 0.903 & 0.894 & 0.818 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Test scores are close to the CV scores for all four targets (differences of at most 0.13 RMSE points
+and 0.011 macro F1), so model selection did not overfit the training split, and the CV comparison above
+is a reliable guide.
+
+\subsection{Best Model for Each Target}
+\label{sec:best-models}
+
+For each target, the best model is the one with the best mean cross-validation score on the training
+split: the lowest RMSE for the regression targets and the highest macro F1 for \texttt{overall\_impact}.
+These are the four models that are deployed (Section~\ref{sec:deployment}).
+Table~\ref{tab:best-models} summarises the choice.
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Best model for each target, selected by 5-fold CV on the training split and confirmed on the
+           held-out test split. The runner-up is the next-best model by CV score.}
+  \label{tab:best-models}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lllcccl}
+    \toprule
+    Target & Task & \textbf{Best model} & Metric & CV (train) & Test & Runner-up (CV) \\
+    \midrule
+    \texttt{mental\_health\_index}      & Regression     & \textbf{SVR} (linear kernel)
+                                        & RMSE     & 6.116 & 5.988 & Linear regression (6.119) \\
+    \texttt{academic\_performance\_gpa} & Regression     & \textbf{Random forest}
+                                        & RMSE     & 0.2743 & 0.274 & Linear regression (0.2744) \\
+    \texttt{perceived\_stress\_score}   & Regression     & \textbf{Linear regression}
+                                        & RMSE     & 4.492 & 4.491 & SVR (4.492) \\
+    \texttt{overall\_impact}            & Classification & \textbf{Random forest}
+                                        & Macro F1 & 0.760 & 0.749 & Multinomial log.\ reg.\ (0.759) \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\noindent In words:
+\begin{itemize}
+  \item \textbf{Mental health index $\rightarrow$ support vector regression (SVR) with a linear
+        kernel.} It has the lowest CV error (RMSE 6.12) and explains 78\% of the variance on the test
+        set (RMSE 5.99, against 12.80 for the baseline).
+  \item \textbf{Academic GPA $\rightarrow$ random forest} (100 trees of depth 5). It has the lowest CV
+        error (RMSE 0.274), with a test RMSE of 0.274 and $R^2 = 0.50$; GPA is the hardest outcome to
+        predict.
+  \item \textbf{Perceived stress score $\rightarrow$ linear regression.} The simplest model is also the
+        best (CV and test RMSE 4.49, $R^2 = 0.60$), and its coefficients are directly interpretable.
+  \item \textbf{Overall impact $\rightarrow$ random forest} (200 trees of depth 5). It has the highest
+        CV macro F1 (0.760) and reaches 0.749 on the test set, against 0.30 for the majority-class
+        baseline.
+\end{itemize}
+
+Two caveats matter when reading this table. First, the margins over the runner-up are very small: the
+best and second-best models differ by at most 0.003 RMSE points or 0.001 macro F1, far less than the
+variation between CV folds. All linear and tree-based models are therefore practically equivalent, and
+the choice of model matters much less than the choice of features (Section~\ref{sec:importance}).
+Second, for the \emph{screening} use case, the class-weighted multinomial logistic regression is a
+strong alternative for \texttt{overall\_impact}: its macro F1 is essentially the same (0.759), but its
+balanced accuracy is clearly higher (0.779 vs.\ 0.732), because it recognises more of the rare
+\emph{Negative} and \emph{Neutral} students. If missing an at-risk student is costlier than a false
+alarm, it is the better choice (Section~\ref{sec:recommendations}).
+
+\subsection{Analysis of the Best Models}
+
+\paragraph{Overall impact.} Figure~\ref{fig:clf} shows the confusion matrix and the one-vs-rest
+precision--recall curves of the random forest. \emph{Beneficial} is predicted almost perfectly
+(F1 0.95, AP 0.99). For the rare classes, \emph{Negative} reaches precision 0.78 and recall 0.64
+(F1 0.70, AP 0.77), and \emph{Neutral} precision 0.67 and recall 0.54 (F1 0.60, AP 0.68); both curves
+lie far above their prevalence (3.7\% and 14.6\%), so the model ranks at-risk students well. All
+errors are between neighbouring classes: \emph{Negative} and \emph{Beneficial} are never confused.
+The main weakness is \emph{Neutral} students predicted as \emph{Beneficial} (54 of 131).
+
+Viewed as a screen (\emph{Negative} or \emph{Neutral} = at risk), the model flags 110 of the 164
+at-risk test students (\textbf{screen recall 0.67}), including \textbf{all 33 \emph{Negative}
+students}; 83\% of its flags are correct, and only 23 of 736 \emph{Beneficial} students (3.1\%) are
+wrongly flagged. The precision--recall curves show the available trade-off: lowering the decision
+threshold for the at-risk classes would catch more \emph{Neutral} students at the cost of more false
+alarms.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{classification_test}
+  \caption{Random forest on the test split: confusion matrix (counts and row percentages) and
+           one-vs-rest precision--recall curves with average precision (AP). Dotted lines show each
+           class's prevalence, the precision of a random ranking.}
+  \label{fig:clf}
+\end{figure}
+
+\paragraph{Regression targets.} Figure~\ref{fig:reg} plots predicted against actual values. Mental
+health is predicted best ($R^2 = 0.78$); GPA is hardest, with half of its variance unexplained. Two
+patterns are visible for all three targets. First, predictions are pulled towards the mean: very low
+mental health or GPA and very high stress are under-predicted, which is expected when a substantial
+part of the variation is not explained by the inputs. Second, the outcomes are bounded (GPA at 4.0,
+stress at 0, mental health at 98), and many students sit exactly at these limits, which the models
+cannot represent precisely.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{regression_pred_vs_actual}
+  \caption{Predicted vs.\ actual values of the selected regression models on the test split. The
+           dashed line is a perfect prediction.}
+  \label{fig:reg}
+\end{figure}
+
+\subsection{Important Features}
+\label{sec:importance}
+
+To compare feature importance across different model types, we computed \emph{permutation importance}
+of the deployed models on the test split: how much the error grows when one input's values are
+randomly shuffled (10 repeats). Figure~\ref{fig:importance} shows the result.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{permutation_importance}
+  \caption{Permutation importance of the selected models on the test split (mean $\pm$ s.d. over 10
+           repeats). Only daily usage and sleep duration matter.}
+  \label{fig:importance}
+\end{figure}
+
+\textbf{Only two features matter, for every outcome}: shuffling daily usage hours increases the RMSE
+by 6.4 points for mental health, 0.12 for GPA and 2.9 for stress, and lowers macro F1 by 0.40;
+shuffling sleep duration has a smaller but clear effect (+2.5, +0.014, +0.63 and $-0.075$). Shuffling
+any other feature changes the error by almost nothing. This agrees with the internal importances of
+the other model families: in our XGBoost models, daily usage and sleep duration account for over 99\%
+of the total split gain.
+
+The direction of the effects is given by the linear models. For the selected stress model (linear
+regression), each additional hour of daily use adds 1.6 points of stress and each additional hour of
+sleep removes 1.4 points; the linear models for mental health and GPA give 3.0 points lower mental
+health and 0.09 lower GPA per extra hour of use, and 3.7 points higher mental health and 0.06 higher
+GPA per extra hour of sleep. In the class-weighted logistic regression, one standard deviation more
+daily use (2.6 hours) raises the log-odds of \emph{Negative} relative to \emph{Beneficial} by 4.2,
+while one standard deviation more sleep lowers them by 2.1.
+
+Sleep quality and late-night usage, which were strongly associated with the outcomes on their own in
+the EDA, receive almost no importance. They are strongly correlated with daily usage and sleep
+duration, so once those two are known they add no further information.
+
+\subsection{The Research Question: Academic Performance and Social Interactions}
+\label{sec:research-question}
+
+The proposal asked how social media usage affects students' academic performance and social
+interactions. We analysed both parts on the training split (script
+\texttt{report/research\_question.py}); Figure~\ref{fig:research-question} summarises the results.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{research_question}
+  \caption{(a) Mean GPA by daily social media use, for students with and without late-night use
+           (95\% confidence intervals). (b) Distribution of social comparison frequency in each
+           usage band. Training split.}
+  \label{fig:research-question}
+\end{figure}
+
+\paragraph{Academic performance.} GPA declines steadily with daily use (Figure~\ref{fig:research-question}a):
+from a mean of 3.79 for students using social media up to 2 hours a day, through 3.66, 3.47 and 3.25,
+to 2.88 for those above 8 hours, a drop of 0.9 grade points. The decline is similar at every academic
+level (Spearman $\rho$ between $-0.58$ and $-0.67$ for high school, undergraduate and postgraduate
+students). On its own, each extra hour of daily use is associated with 0.108 lower GPA; holding
+sleep duration and quality fixed reduces this to 0.090, so about a sixth of the association runs
+alongside lost sleep, and most of it remains. Late-night use appears harmful on its own (0.21 lower
+mean GPA), but among students with similar daily use the two lines in
+Figure~\ref{fig:research-question}a overlap, and its coefficient shrinks to $-0.01$: late-night
+use matters only because heavy users are more often online late at night.
+
+\paragraph{Social interactions.} The dataset has no direct measure of social interactions, so we
+treated its only social variable, social comparison frequency, as the outcome. It shows no
+relationship with social media use at all. The distribution of social comparison is almost identical
+in every usage band (Figure~\ref{fig:research-question}b); its rank correlation with daily usage,
+weekend usage, sleep, mental health, stress and GPA is at most 0.013 in absolute value (all
+$p \geq 0.45$); and its association with platform, late-night use, device, gender and academic level
+is negligible (Cram\'er's $V \leq 0.041$, all $p \geq 0.24$). As a final test, we tried to predict
+social comparison from all ten other inputs (Table~\ref{tab:comparison}): neither a logistic
+regression nor a random forest does better than guessing from the class frequencies.
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Predicting social comparison frequency (five classes) from the other ten inputs: 5-fold
+           CV on the training split (mean $\pm$ s.d.). Chance-level balanced accuracy is 0.20.}
+  \label{tab:comparison}
+  \begin{tabular}{lcc}
+    \toprule
+    Model & Balanced accuracy & Macro F1 \\
+    \midrule
+    Random guessing (class frequencies) & 0.207 $\pm$ 0.013 & 0.207 $\pm$ 0.013 \\
+    Logistic regression (class-weighted) & 0.192 $\pm$ 0.017 & 0.168 $\pm$ 0.010 \\
+    Random forest (class-weighted)       & 0.181 $\pm$ 0.016 & 0.171 $\pm$ 0.012 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Answer.} In this data, heavier social media use is strongly associated with lower academic
+performance, in a steady dose--response pattern that holds across academic levels and is only
+partly explained by lost sleep. For social interactions, the data cannot support a conclusion: the
+one available social variable behaves like random noise with respect to every other variable, which
+suggests it was not collected or generated in a way that reflects real behaviour. Answering this
+half of the question requires data that measures social interactions directly
+(Section~\ref{sec:limitations}).
+
+\subsection{Bias Audit}
+
+A screen that works worse for some groups of students could direct support unfairly. We therefore
+audited the deployed models across gender and academic level on the test split
+(Figure~\ref{fig:bias}, Table~\ref{tab:bias}). For the classifier we compare, per group, the share of
+at-risk students who are flagged (true positive rate, ``equal opportunity'') and the share of
+\emph{Beneficial} students wrongly flagged (false positive rate), with 95\% Wilson confidence
+intervals~\cite{wilson}. For the regression models we compare RMSE and the mean error (positive =
+over-prediction).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{bias_audit}
+  \caption{Bias audit of the overall-impact screen on the test split: recall of at-risk students and
+           false-alarm rate per group, with 95\% Wilson intervals. The dashed line is the value for
+           all students.}
+  \label{fig:bias}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Bias audit on the test split. TPR: share of at-risk students flagged; FPR: share of
+           \emph{Beneficial} students flagged; RMSE (mean error) of the regression models.}
+  \label{tab:bias}
+  \begin{tabular}{lrrcccc}
+    \toprule
+    Group & $n$ & At-risk & TPR & FPR & Mental health RMSE & GPA RMSE \\
+    \midrule
+    Female             & 452 & 75 & 0.64 & 0.03 & 6.04 (+0.68) & 0.281 ($-$0.001) \\
+    Male               & 405 & 80 & 0.68 & 0.03 & 5.90 (+0.58) & 0.269 ($-$0.006) \\
+    Non-Binary         &  27 &  7 & 1.00 & 0.05 & 5.20 ($-$0.10) & 0.233 ($-$0.129) \\
+    Prefer not to say  &  16 &  2 & 0.50 & 0.14 & 7.56 ($-$1.57) & 0.264 (+0.015) \\
+    \midrule
+    High School        & 299 & 48 & 0.65 & 0.05 & 6.07 (+0.89) & 0.270 ($-$0.029) \\
+    Undergraduate      & 548 & 107 & 0.68 & 0.02 & 6.01 (+0.39) & 0.274 (+0.011) \\
+    Postgraduate       &  53 &  9 & 0.67 & 0.02 & 5.31 (+0.67) & 0.290 ($-$0.064) \\
+    \midrule
+    All students       & 900 & 164 & 0.67 & 0.03 & 5.99 & 0.274 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+For the two large gender groups and all academic levels, the screen behaves very similarly: recall
+between 0.64 and 0.68, false-alarm rates of 2--5\%, and regression errors within about 12\% of the
+overall RMSE, with small mean errors relative to the RMSE (stress errors, not shown, range from 4.06
+to 5.21 and behave similarly). Consistent with this, gender and academic level have zero permutation
+importance (Figure~\ref{fig:importance}): the models do not rely on them. The ``Non-Binary'' and
+``Prefer not to say'' groups have only 7 and 2 at-risk students in the test split, so their confidence
+intervals span most of the range and \emph{no conclusion about them is possible}; the apparently
+higher false-alarm rate for ``Prefer not to say'' corresponds to two students. These groups make up
+under 5\% of the data, and fairness for them should be re-checked on a larger sample.
+
+The audit covers model behaviour only. It cannot detect bias in the data itself, such as who chose to
+answer the survey or how different groups self-report wellbeing.
+
+%===========================================================================================
+\section{Deployment}
+\label{sec:deployment}
+
+The four best models (Table~\ref{tab:best-models}) are deployed as a web application on Amazon Web
+Services (AWS) and can be used at:
+\begin{center}
+  \large\url{http://16.179.251.194:8501}
+\end{center}
+% NOTE: the public IP changes whenever the EC2 instance is stopped and started again.
+% Update this link (and the one in the Executive Summary) after restarting the instance.
+
+\subsection{System Architecture}
+
+\noindent\begin{minipage}{\linewidth}
+The selected models are served as a containerised web application with two services:
+\begin{center}
+\begin{tabular}{c}
+Streamlit UI (port 8501) $\xrightarrow{\text{HTTP POST JSON}}$ FastAPI (port 8000)
+$\rightarrow$ \texttt{Predictor} \\[2pt]
+$\rightarrow$ four saved pipelines (\texttt{models/<target>/})
+\end{tabular}
+\end{center}
+\end{minipage}\par\smallskip
+
+At start-up, the API's \texttt{Predictor} loads the four selected pipelines (preprocessing and
+estimator) from \texttt{models/}, as listed in \texttt{app/predictor.py}. Both services run from the
+same Docker image, which installs the locked dependencies with \texttt{uv} and copies only the
+application code, the shared library and the saved models. \texttt{docker compose up} starts the API,
+waits for its health check, then starts the interface. Because every prediction goes through the same
+\texttt{BaseModel} pipeline used in training, the preprocessing at serving time is identical to the
+preprocessing during evaluation.
+
+\subsection{Cloud Deployment on AWS EC2}
+
+The application runs on an \textbf{AWS EC2} virtual machine. We chose a single virtual machine with
+Docker Compose because it runs exactly the same containers that we tested locally, needs no changes to
+the code, and is inexpensive for a prototype.
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{EC2 deployment configuration.}
+  \label{tab:ec2}
+  \begin{tabular}{ll}
+    \toprule
+    Setting & Value \\
+    \midrule
+    Instance type & \texttt{t3.small} (2 vCPU, 2\,GB memory) \\
+    Operating system & Ubuntu Server 24.04 LTS \\
+    Storage & 20\,GB \\
+    Software & Docker and Docker Compose \\
+    Public access & port 8501 (Streamlit interface), open to the internet \\
+    Administrative access & port 22 (SSH), restricted to the team's IP address \\
+    Not exposed & port 8000 (API), reachable only by the interface inside the server \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Security.} Only the interface is reachable from the internet. The API is not exposed
+publicly: the interface calls it over Docker's internal network, so users cannot send requests to it
+directly. SSH access uses a key pair and is limited to a single IP address. The containers restart
+automatically if they fail or when the server reboots (\texttt{restart: unless-stopped}).
+
+\paragraph{Deployment steps.} The deployment can be reproduced as follows:
+\begin{enumerate}
+  \item Launch an EC2 instance with the configuration in Table~\ref{tab:ec2} and a new key pair, and
+        allow inbound traffic on port 8501 in its security group.
+  \item Connect with SSH and install Docker:
+        \texttt{sudo apt install -y docker.io docker-compose-v2}.
+  \item Copy the repository to the instance. Because the repository is private, we copy a snapshot
+        of the code over SSH instead of storing GitHub credentials on the server:
+        \texttt{git archive <branch> | ssh <instance> "tar -x -C \textasciitilde/wellbeing"}.
+  \item Build and start both services: \texttt{docker compose up -d --build}.
+  \item Open \texttt{http://<public-IP>:8501} in a browser.
+\end{enumerate}
+Updates are released through the CI/CD pipeline (Section~\ref{sec:cicd}), which repeats steps 3
+and 4 once the tests pass; to save cost, the instance is stopped when it is not needed.
+
+\subsection{API}
+
+\noindent\begin{minipage}{\linewidth}
+\begin{itemize}
+  \item \texttt{GET /health} returns \verb|{"status": "ok"}| and is used by the container health
+        checks.
+  \item \texttt{POST /predict} takes the eleven input features as JSON and returns all four
+        predictions, for example:
+\begin{verbatim}
+{"mental_health_index": 86.6, "academic_performance_gpa": 3.62,
+ "perceived_stress_score": 10.1, "overall_impact": "Beneficial"}
+\end{verbatim}
+\end{itemize}
+\end{minipage}\par\medskip
+Requests are validated with a Pydantic schema before reaching the models: categorical fields only
+accept the known categories, numeric fields must be non-negative (hours at most 24), and unknown
+fields are rejected; invalid requests receive an HTTP 422 response with a description of the error.
+Every field is required but may be \texttt{null}; missing values are imputed by the model's
+preprocessing, exactly as in training. FastAPI also generates interactive documentation at
+\texttt{/docs}.
+
+\subsection{Streamlit Frontend}
+
+The interface (\texttt{ui/streamlit\_app.py}) is a single form in three parts, ``About you''
+(age, gender, academic level), ``Screen habits'' (platform, device, daily and weekend usage, social
+comparison, late-night use) and ``Sleep'' (duration, and quality on a 1--5 scale). Pressing
+\emph{Predict} sends the answers to the API; if the API cannot be reached, an error message is shown
+instead.
+
+Because bare numbers such as ``8.6'' are hard to interpret, the results are shown with context:
+\begin{itemize}
+  \item the \textbf{overall impact} with a coloured explanation (green for \emph{Beneficial}, amber
+        for \emph{Neutral}, red for \emph{Negative}, which also suggests contacting student support);
+  \item each \textbf{score with its scale} (e.g.\ ``9.0 / 40''), whether \emph{higher} or
+        \emph{lower} is better, and its difference from the average student in the survey, shown in
+        green when better than average and in red when worse;
+  \item an expandable ``How to read these results'' panel explaining the scales, that the
+        predictions are driven mainly by daily usage and sleep, and that they are estimates based on
+        survey data, not a diagnosis.
+\end{itemize}
+Figure~\ref{fig:streamlit} shows the form and an example result.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[height=8.4cm]{streamlit_form}\hspace{1.5em}
+  \includegraphics[height=8.4cm]{streamlit_results}
+  \caption{The Streamlit interface. Left: the input form (the ``Sleep'' part and the \emph{Predict}
+           button follow below). Right: the results for these answers, with each score's scale,
+           its difference from the average student, and the expanded ``How to read these results''
+           panel.}
+  \label{fig:streamlit}
+\end{figure}
+
+\subsection{CI/CD Pipeline with GitHub Actions}
+\label{sec:cicd}
+
+A GitHub Actions workflow (\texttt{.github/workflows/ci-cd.yml}) tests every pull request and
+every push, and deploys the application to EC2 on request. It runs three jobs in sequence; each job starts only if the previous one succeeded, so a model or code change that
+breaks a check never reaches the live site.
+
+\begin{enumerate}
+  \item \textbf{Tests and model checks.} The job installs the locked dependencies with \texttt{uv}
+        on Python 3.11 and runs the test suite (\texttt{tests/}), which checks three levels:
+        \begin{itemize}
+          \item \emph{code:} the from-scratch estimators behave as specified (e.g.\ class weights in
+                the multinomial logistic regression);
+          \item \emph{API:} \texttt{/health} responds, \texttt{/predict} returns all four outcomes
+                in their valid ranges, missing values are imputed, and invalid requests (unknown
+                categories, impossible hours, unknown or missing fields) are rejected with HTTP 422;
+          \item \emph{models:} every deployed model loads and predicts, and its predictions move in
+                the direction found in the data (behavioural tests): more daily use lowers the
+                predicted mental health and raises stress, more sleep does the opposite, and a
+                student with very heavy use and little sleep is flagged as at risk. Finally, a
+                \emph{performance gate} recomputes each model's score on the held-out test split
+                and fails the pipeline if it falls below a threshold just under the reported result
+                (RMSE at most 6.5, 0.30 and 4.8; macro F1 at least 0.70). The dataset is downloaded
+                with a Kaggle token stored as a GitHub secret, and the split is recreated with the
+                fixed seed, so the gate uses exactly the rows of Table~\ref{tab:test}.
+        \end{itemize}
+  \item \textbf{Docker build and smoke test.} The job builds the image, starts the API and the
+        interface with Docker Compose, waits for both health checks, and sends a real prediction
+        request. This verifies that the saved models load inside the container, which is how the
+        application is actually served.
+  \item \textbf{Deployment} (manual, main branch only). A team member starts it with one click
+        (\emph{Run workflow} in GitHub); it runs only after the two jobs above pass on the same
+        commit. Keeping this step manual lets the team choose when the live site changes. The job copies the tested commit to the EC2 instance
+        over SSH, rebuilds and restarts the containers, and checks that the live interface responds.
+        The SSH key and the instance address are stored as GitHub secrets, never in the repository,
+        and the job runs in a \texttt{production} environment that allows only one deployment at a
+        time.
+\end{enumerate}
+
+The pipeline validates and ships the models; it does not retrain them. Training and model
+selection remain in the notebooks, and a retrained model reaches production only by being committed
+to \texttt{models/}, where it must pass the same tests and performance gate as any other change.
+
+%===========================================================================================
+\section{Discussion of the Results}
+
+\paragraph{The original question is only half answerable with this data.} The link between social
+media use and academic performance is clear and consistent (Section~\ref{sec:research-question}),
+but the social half of the question cannot be answered: the dataset contains no measure of social
+interactions, and its only social variable, social comparison, is unrelated to anything else. Rather
+than present a weak proxy as an answer, we report this as a finding about the data, and we broadened
+the project to the outcomes the data does measure well: stress, mental health and overall impact.
+
+\paragraph{The data has a simple, mostly linear structure.} Three independent observations point the
+same way: the SVMs selected a linear kernel for every target; the boosted trees selected trees of
+depth 1 or 2, i.e.\ (almost) additive models without interactions; and no flexible model, nor the
+stacking ensembles, improved meaningfully on linear models. For this problem, model choice matters
+far less than the features.
+
+\paragraph{Two habits explain most of what can be predicted.} Daily usage and sleep duration carry
+almost all of the predictive information for all four outcomes, while the platform used, the device,
+demographics and even social comparison add essentially nothing. For students and counsellors, the
+message is therefore about \emph{how much} time is spent on social media and \emph{how much} sleep
+is lost, not about \emph{which} app is used.
+
+\paragraph{Some outcomes are much more predictable than others.} Mental health is predicted well
+($R^2 = 0.78$), stress moderately ($0.60$) and GPA least well ($0.50$). This is plausible: academic
+performance depends on many factors, such as ability, course and effort, that the survey does not
+measure.
+
+\paragraph{Imbalance makes the screen's operating point a design choice.} The random forest has the
+best macro F1, but the class-weighted logistic regression has a clearly higher balanced accuracy
+(0.78 vs.\ 0.73 in CV) because it detects more minority-class students, at the cost of more false
+alarms. Which is preferable depends on the relative cost of missing a struggling student versus
+contacting one who is fine; this is a decision for the people running the screen, not a purely
+technical one.
+
+\paragraph{Associations, not causes.} The very strong and simple relationships, and the many students
+at the limits of each scale, are also a reason for caution: the dataset's collection method is not
+documented, and the data may be partly simulated. The findings should be confirmed on other data
+before they inform real decisions.
+
+%===========================================================================================
+\section{Recommendations}
+\label{sec:recommendations}
+
+\begin{enumerate}
+  \item \textbf{Use the screen to prioritise outreach, not to diagnose.} A flag should trigger a
+        friendly check-in or an offer of support. The model explains 50--78\% of the variance of the
+        outcomes and misses about a third of at-risk students, so it must not replace professional
+        assessment, and no student should be labelled by it.
+  \item \textbf{Target daily usage time and sleep.} Awareness campaigns and interventions should
+        focus on reducing total daily social media time and protecting sleep duration, for example
+        through screen-free hours before bed, rather than on particular platforms or devices.
+  \item \textbf{Choose the operating point explicitly.} If missing an at-risk student is costlier
+        than a false alarm, deploy the class-weighted logistic regression or lower the random
+        forest's threshold for the at-risk classes, guided by the precision--recall curves.
+  \item \textbf{Validate locally before use.} Re-evaluate the models, including the bias audit, on
+        data from the institution that will use them, with enough students in each group to draw
+        conclusions.
+  \item \textbf{Handle the data responsibly.} Inputs describe personal habits and wellbeing:
+        collect them with informed consent, store as little as possible, and do not use predictions
+        for any purpose other than offering support.
+\end{enumerate}
+
+%===========================================================================================
+\section{Limitations and Future Work}
+\label{sec:limitations}
+
+\paragraph{Limitations.}
+\begin{itemize}
+  \item \textbf{Data:} a single cross-sectional, self-reported survey of unknown provenance; results
+        are associations, not causal effects, and may not generalise to other student populations.
+  \item \textbf{No measure of social interactions:} the dataset cannot answer the social half of the
+        research question. Its only social variable, social comparison frequency, is unrelated to
+        every other variable, which also casts doubt on how that column was collected.
+  \item \textbf{Confounding of usage and sleep:} daily usage and sleep duration are strongly
+        correlated ($r = -0.72$), so the models cannot separate the effect of social media itself
+        from that of the sleep it displaces.
+  \item \textbf{Small minority groups:} only 165 students report a \emph{Negative} impact (33 in the
+        test split), and the smallest gender groups have only a handful of at-risk students; per-class
+        and per-group estimates are therefore uncertain.
+  \item \textbf{Evaluation:} models were compared on one split; hyperparameters of the base models
+        were tuned on the same data used to compare them (no nested CV), so the small differences
+        between models are not significant.
+  \item \textbf{Deployment:} the interface and API accept usage and sleep hours outside the training
+        range (e.g.\ up to 24 hours of daily use, while the training data ends at 14), for which
+        predictions are extrapolations; the classifier's probabilities are not calibrated; and the
+        health check does not verify the models. The CI/CD pipeline tests and deploys the models
+        but does not retrain them. The EC2 deployment is a prototype: it uses plain HTTP
+        without encryption, has no user authentication, runs on a single server without
+        redundancy, and its public IP address changes when the instance is restarted.
+\end{itemize}
+
+\paragraph{Future work.}
+\begin{itemize}
+  \item Restrict API and interface inputs to the training ranges, show predicted class probabilities
+        rather than only a label, and calibrate them.
+  \item Tune the decision threshold of the at-risk screen with stakeholders, and evaluate it with
+        repeated or nested cross-validation to obtain confidence intervals for every metric.
+  \item Extend the CI/CD pipeline into continuous training: retrain and re-select the models
+        automatically when new data arrives, and monitor the input distribution after deployment
+        to detect drift.
+  \item Harden the cloud deployment: a fixed address (Elastic IP) and domain name, HTTPS through a
+        reverse proxy, and authentication for users.
+  \item Collect longitudinal data (the same students over time) to study whether changes in usage
+        precede changes in wellbeing, and include factors the survey lacks: direct measures of social
+        interactions (time spent with friends in person, loneliness, social support), workload and
+        the type of content consumed.
+  \item \textbf{Future research:} model the four outcomes jointly (multi-output or multi-task
+        learning) since they are strongly related; use causal-inference methods to disentangle
+        usage from sleep; and explore personalised, counterfactual feedback (``what would change if
+        you slept one hour more?'') with appropriate safeguards.
+\end{itemize}
+
+%===========================================================================================
+\section{Conclusion}
+
+We built and deployed an early-warning screen that predicts four student wellbeing outcomes from
+eleven survey answers about social media use, sleep and demographics. The best model for each target
+is SVR for the mental health index, a random forest for GPA, linear regression for perceived stress
+and a random forest for the overall impact; they are served by a FastAPI and Streamlit application on
+AWS EC2. All selected models clearly beat
+their baselines on held-out data (for example, RMSE 5.99 vs.\ 12.80 for the mental health index and
+macro F1 0.75 vs.\ 0.30 for the overall impact), and the screen flags two thirds of at-risk students,
+including every student reporting a negative impact, while wrongly flagging only 3\% of the others,
+with no meaningful differences between the gender and academic-level groups we could assess. Across
+all models, the same conclusion emerged: daily social media time and sleep duration explain nearly
+everything that can be predicted, in a largely linear way, while the platform, device and demographic
+details add little. On the original research question, heavier daily use is strongly associated with lower
+GPA (3.79 for up to 2 hours a day versus 2.88 above 8 hours), while the effect on social interactions
+cannot be assessed with this dataset. Simple, interpretable models are therefore sufficient, and
+efforts to support student wellbeing are best focused on reducing daily usage and protecting sleep.
+
+%===========================================================================================
+\begin{thebibliography}{99}
+  \setlength{\itemsep}{2pt}
+  \bibitem{kaggle} H.~Yadav. \emph{Impact of Social Media on Life} (dataset). Kaggle.
+    \url{https://www.kaggle.com/datasets/harishyadav0506/impact-of-social-media-on-life}
+  \bibitem{haidt} J.~Haidt. \emph{The Anxious Generation: How the Great Rewiring of Childhood Is
+    Causing an Epidemic of Mental Illness}. Penguin Press, 2024.
+  \bibitem{tag} The Anxious Generation Movement. \url{https://www.anxiousgeneration.com}
+  \bibitem{svm} C.~Cortes and V.~Vapnik. Support-vector networks. \emph{Machine Learning},
+    20(3):273--297, 1995.
+  \bibitem{svr} H.~Drucker, C.~J.~C. Burges, L.~Kaufman, A.~Smola and V.~Vapnik. Support vector
+    regression machines. In \emph{Advances in Neural Information Processing Systems 9}, 1997.
+  \bibitem{xgboost} T.~Chen and C.~Guestrin. XGBoost: A scalable tree boosting system. In
+    \emph{Proceedings of the 22nd ACM SIGKDD Conference}, pages 785--794, 2016.
+  \bibitem{rf} L.~Breiman. Random forests. \emph{Machine Learning}, 45(1):5--32, 2001.
+  \bibitem{extratrees} P.~Geurts, D.~Ernst and L.~Wehenkel. Extremely randomized trees.
+    \emph{Machine Learning}, 63(1):3--42, 2006.
+  \bibitem{stacking} D.~H. Wolpert. Stacked generalization. \emph{Neural Networks}, 5(2):241--259,
+    1992.
+  \bibitem{wilson} E.~B. Wilson. Probable inference, the law of succession, and statistical
+    inference. \emph{Journal of the American Statistical Association}, 22(158):209--212, 1927.
+  \bibitem{sklearn} F.~Pedregosa et al. Scikit-learn: Machine learning in Python. \emph{Journal of
+    Machine Learning Research}, 12:2825--2830, 2011.
+\end{thebibliography}
+
+\end{document}

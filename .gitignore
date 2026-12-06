@@ -8,3 +8,9 @@
 
 # Virtual environments
 .venv/
+
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.toc

@@ -1,30 +1,25 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 
-from app.pipelines import PIPELINES
-from app.routers.health import router as health_router
-from app.routers.overall_impact import router as overall_impact_router
-from app.routers.predictions import router as predictions_router
+from app.predictor import Predictor
+from app.schemas import PredictionRequest, PredictionResponse
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    for name, pipeline in PIPELINES.items():
-        try:
-            pipeline.load_model()
-        except Exception as e:
-            print(f"CRITICAL: Failed to load {name} ML pipeline: {e}")
+    app.state.predictor = Predictor()
     yield
 
 
-app = FastAPI(
-    title="Social Media Impact Screening API",
-    description="AI for Social Good - Early-warning screen flagging negative or neutral social media impact combinations.",
-    version="1.0.0",
-    lifespan=lifespan,
-)
+app = FastAPI(title="Student wellbeing prediction API", lifespan=lifespan)
 
-app.include_router(health_router)
-app.include_router(predictions_router)
-app.include_router(overall_impact_router)
+
+@app.post("/predict", response_model=PredictionResponse)
+def predict(payload: PredictionRequest, request: Request) -> PredictionResponse:
+    return request.app.state.predictor.predict(payload)
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}

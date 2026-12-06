@@ -1,0 +1,138 @@
+{
+  "gpa_by_usage_band": {
+    "\u22642": {
+      "mean": 3.789,
+      "std": 0.214,
+      "count": 137
+    },
+    "2\u20134": {
+      "mean": 3.656,
+      "std": 0.269,
+      "count": 1179
+    },
+    "4\u20136": {
+      "mean": 3.471,
+      "std": 0.292,
+      "count": 1142
+    },
+    "6\u20138": {
+      "mean": 3.253,
+      "std": 0.296,
+      "count": 584
+    },
+    ">8": {
+      "mean": 2.881,
+      "std": 0.36,
+      "count": 491
+    }
+  },
+  "gpa_spearman_by_level": {
+    "High School": -0.626,
+    "Postgraduate": -0.584,
+    "Undergraduate": -0.665
+  },
+  "gpa_late_night_raw_gap": -0.205,
+  "gpa_coef_usage_only": {
+    "daily_usage_hours": -0.108
+  },
+  "gpa_coef_with_sleep": {
+    "daily_usage_hours": -0.0895,
+    "sleep_duration_hours": 0.0562,
+    "sleep_quality_score": -0.0001
+  },
+  "gpa_coef_with_sleep_and_late_night": {
+    "daily_usage_hours": -0.089,
+    "sleep_duration_hours": 0.0561,
+    "sleep_quality_score": -0.0004,
+    "late_night_usage": -0.0107
+  },
+  "comparison_associations": {
+    "daily_usage_hours": {
+      "spearman": -0.001,
+      "p": 0.932
+    },
+    "weekend_extra_hours": {
+      "spearman": -0.008,
+      "p": 0.623
+    },
+    "sleep_duration_hours": {
+      "spearman": -0.007,
+      "p": 0.688
+    },
+    "sleep_quality_score": {
+      "spearman": -0.006,
+      "p": 0.74
+    },
+    "mental_health_index": {
+      "spearman": 0.007,
+      "p": 0.666
+    },
+    "perceived_stress_score": {
+      "spearman": -0.013,
+      "p": 0.451
+    },
+    "academic_performance_gpa": {
+      "spearman": 0.004,
+      "p": 0.833
+    },
+    "primary_platform": {
+      "cramers_v": 0.041,
+      "p": 0.435
+    },
+    "late_night_usage": {
+      "cramers_v": 0.018,
+      "p": 0.888
+    },
+    "gender": {
+      "cramers_v": 0.029,
+      "p": 0.701
+    },
+    "academic_level": {
+      "cramers_v": 0.038,
+      "p": 0.24
+    },
+    "device_type": {
+      "cramers_v": 0.017,
+      "p": 0.977
+    }
+  },
+  "comparison_distribution": {
+    "Never": 0.058,
+    "Rarely": 0.174,
+    "Sometimes": 0.357,
+    "Frequently": 0.272,
+    "Always": 0.139
+  },
+  "comparison_prediction_cv": {
+    "Random guessing (class frequencies)": {
+      "balanced_accuracy": [
+        0.207,
+        0.013
+      ],
+      "f1_macro": [
+        0.207,
+        0.013
+      ]
+    },
+    "Logistic regression": {
+      "balanced_accuracy": [
+        0.192,
+        0.017
+      ],
+      "f1_macro": [
+        0.168,
+        0.01
+      ]
+    },
+    "Random forest": {
+      "balanced_accuracy": [
+        0.181,
+        0.016
+      ],
+      "f1_macro": [
+        0.171,
+        0.012
+      ]
+    }
+  }
+}

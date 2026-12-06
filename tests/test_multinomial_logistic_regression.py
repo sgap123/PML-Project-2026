@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from sklearn.base import clone
 
-from notebooks.lib.multinomial_logistic_regression import MultinomialLogisticRegression
+from notebooks.lib.models.multinomial_logistic_regression import MultinomialLogisticRegression
 
 
 def test_class_weight_uses_original_labels_and_changes_gradient():
