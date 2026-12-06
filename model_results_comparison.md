@@ -19,7 +19,7 @@ This comparison summarizes the primary evaluation results recorded in
 - [`linear_regression.ipynb`](notebooks/linear_regression.ipynb)
 - [`svc_svr.ipynb`](notebooks/svc_svr.ipynb)
 - [`xgboost.ipynb`](notebooks/xgboost.ipynb)
-- [`multinomial_logistic_regression_habits.ipynb`](notebooks/multinomial_logistic_regression_habits.ipynb)
+- [`multinomial_logistic_regression.ipynb`](notebooks/multinomial_logistic_regression.ipynb)
 - [`random-forest_extra-trees.ipynb`](notebooks/random-forest_extra-trees.ipynb)
 
 Scores below are cross-validation means ± standard deviations on the training
