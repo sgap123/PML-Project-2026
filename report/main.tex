@@ -1039,8 +1039,7 @@ breaks a check never reaches the live site.
         commit. Keeping this step manual lets the team choose when the live site changes. The job copies the tested commit to the EC2 instance
         over SSH, rebuilds and restarts the containers, and checks that the live interface responds.
         The SSH key and the instance address are stored as GitHub secrets, never in the repository,
-        and the job runs in a \texttt{production} environment that allows only one deployment at a
-        time.
+        and only one deployment can run at a time.
 \end{enumerate}
 
 The pipeline validates and ships the models; it does not retrain them. Training and model
