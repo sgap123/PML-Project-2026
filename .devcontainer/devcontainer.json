@@ -8,10 +8,12 @@
   "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
   "workspaceFolder": "/workspace",
 
-  // Once per container: install the Git hook that regenerates requirements.txt
-  "postCreateCommand": "pre-commit install",
-  // Every start: install any packages teammates added
-  "postStartCommand": "uv sync",
+  // Every start: (re)install the Git hooks from .pre-commit-config.yaml (picks up newly
+  // added hook types such as pre-push) and install any packages teammates added
+  "postStartCommand": {
+    "hooks": "pre-commit install",
+    "deps": "uv sync"
+  },
 
   "forwardPorts": [8000],
 
