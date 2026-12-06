@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from notebooks.lib.models.kmeans3 import PerClassKMeansScreen, kmeans, squared_distances
+from notebooks.lib.models.kmeans import PerClassKMeansScreen, kmeans, squared_distances
 
 
 def three_blobs(sizes=(40, 20, 10), spread=0.5, seed=0):
