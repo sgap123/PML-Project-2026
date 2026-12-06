@@ -72,7 +72,7 @@ outcome were chosen by 5-fold cross-validation on the training data only; the te
 once, at the end. The selected models are served by a FastAPI service with a Streamlit interface,
 packaged with Docker and deployed on AWS EC2 by a GitHub Actions CI/CD pipeline that tests the
 models before every release. The screen can be tried at
-\url{http://16.179.251.194:8501}.
+\url{http://16.179.251.194:8501}, and all code is available at \repo.
 
 \paragraph{Results.}
 On the held-out test set, every selected model clearly beats its baseline:
@@ -1202,5 +1202,40 @@ efforts to support student wellbeing are best focused on reducing daily usage an
   \bibitem{sklearn} F.~Pedregosa et al. Scikit-learn: Machine learning in Python. \emph{Journal of
     Machine Learning Research}, 12:2825--2830, 2011.
 \end{thebibliography}
+
+%===========================================================================================
+\section*{Team Contributions}
+\addcontentsline{toc}{section}{Team Contributions}
+
+\begin{table}[H]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabular}{p{0.24\textwidth}p{0.70\textwidth}}
+    \toprule
+    Member & Contributions \\
+    \midrule
+    Chia Eng Wah Raymond
+      & Linear regression and from-scratch XGBoost models; first regression API; improvements to the
+        Streamlit results display; AWS EC2 deployment; CI/CD pipeline with GitHub Actions and the
+        API and model tests; research-question analysis, test-set figures and the final report; presentation slides. \\
+    Lee Eik Shern
+      & Random forest and extra trees models for all four targets; stacking ensembles; presentation
+        slides and delivery. \\
+    Saurav Ghante Anantha P
+      & Initial project structure and development container; multinomial logistic regression with
+        class weighting; first overall-impact API; repository maintenance and code review;
+        presentation slides and delivery. \\
+    Terezie Kladivova
+      & Shared code framework (\texttt{BaseModel}, preprocessing, configuration, data loading and
+        splitting, notebook template and tests); baseline models; SVR and SVC; EDA refinement;
+        model comparison and held-out test evaluation; reimplementation of the API and Docker setup;
+        Streamlit interface; presentation slides and delivery. \\
+    Wong Jun Ming Ivan
+      & Dataset download script; initial exploratory data analysis; \texttt{uv}-based development
+        container and Docker fixes; k-means clustering experiment; presentation slides and delivery. \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
 \end{document}
