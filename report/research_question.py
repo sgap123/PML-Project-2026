@@ -174,6 +174,55 @@ ax2.legend(ncol=5, fontsize=7, loc="upper center", bbox_to_anchor=(0.45, -0.22),
 fig.savefig(OUT / "research_question.pdf")
 print("wrote research_question.pdf")
 
+# ---- social wellbeing proxy: mental health index and self-reported overall impact ------
+# The data has no direct measure of social interactions, so we use the wellbeing outcomes
+# that social media is thought to affect through social channels as a proxy.
+results["mental_health_by_usage_band"] = (
+    train.groupby("usage_band", observed=True)["mental_health_index"].mean().round(1).to_dict())
+results["stress_by_usage_band"] = (
+    train.groupby("usage_band", observed=True)["perceived_stress_score"].mean().round(1).to_dict())
+results["mental_health_spearman_by_level"] = {
+    level: round(stats.spearmanr(g["daily_usage_hours"], g["mental_health_index"])[0], 3)
+    for level, g in train.groupby("academic_level")
+}
+mh_columns = ["daily_usage_hours", "sleep_duration_hours", "sleep_quality_score"]
+results["mental_health_coef_usage_only"] = round(LinearRegression().fit(
+    train[["daily_usage_hours"]], train["mental_health_index"]).coef_[0], 3)
+results["mental_health_coef_with_sleep"] = round(LinearRegression().fit(
+    train[mh_columns], train["mental_health_index"]).coef_[0], 3)
+impact = pd.crosstab(train["usage_band"], train["overall_impact"], normalize="index")[
+    ["Beneficial", "Neutral", "Negative"]]
+results["overall_impact_by_usage_band"] = impact.round(3).to_dict(orient="index")
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.6, 2.7), gridspec_kw={"wspace": 0.35})
+for late, color, label in [(False, BLUE, "no late-night use"), (True, ORANGE, "late-night use")]:
+    g = train[train["late_night_usage"] == late].groupby("usage_band", observed=False)[
+        "mental_health_index"].agg(["mean", "sem"])
+    ax1.errorbar(x + (0.08 if late else -0.08), g["mean"], yerr=1.96 * g["sem"], fmt="o-",
+                 color=color, ms=4, lw=1.4, capsize=2, label=label)
+ax1.set_xticks(x, BAND_LABELS)
+ax1.set_xlabel("Daily social media use (hours)")
+ax1.set_ylabel("Mean mental health index (95% CI)")
+ax1.set_title("(a) Mental health", loc="left")
+ax1.legend(fontsize=8, loc="lower left")
+
+impact_colors = {"Beneficial": BLUE, "Neutral": "#f2a600", "Negative": ORANGE}
+left = np.zeros(len(impact))
+for level in ["Beneficial", "Neutral", "Negative"]:
+    ax2.barh(x, impact[level], left=left, color=impact_colors[level], height=0.65, label=level)
+    left += impact[level].values
+ax2.set_yticks(x, BAND_LABELS)
+ax2.set_ylabel("Daily social media use (hours)")
+ax2.set_xlabel("Share of students")
+ax2.xaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1))
+ax2.set_xlim(0, 1)
+ax2.grid(False)
+ax2.set_title("(b) Self-reported overall impact", loc="left")
+ax2.legend(ncol=3, fontsize=7, loc="upper center", bbox_to_anchor=(0.45, -0.22),
+           handlelength=1, columnspacing=0.8)
+fig.savefig(OUT / "research_question_proxy.pdf")
+print("wrote research_question_proxy.pdf")
+
 
 def to_builtin(o):
     if isinstance(o, dict):

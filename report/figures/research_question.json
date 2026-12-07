@@ -134,5 +134,53 @@
         0.012
       ]
     }
+  },
+  "mental_health_by_usage_band": {
+    "\u22642": 94.4,
+    "2\u20134": 89.0,
+    "4\u20136": 81.4,
+    "6\u20138": 72.8,
+    ">8": 58.8
+  },
+  "stress_by_usage_band": {
+    "\u22642": 5.7,
+    "2\u20134": 9.2,
+    "4\u20136": 12.9,
+    "6\u20138": 16.4,
+    ">8": 23.9
+  },
+  "mental_health_spearman_by_level": {
+    "High School": -0.791,
+    "Postgraduate": -0.814,
+    "Undergraduate": -0.802
+  },
+  "mental_health_coef_usage_only": -4.213,
+  "mental_health_coef_with_sleep": -3.021,
+  "overall_impact_by_usage_band": {
+    "\u22642": {
+      "Beneficial": 1.0,
+      "Neutral": 0.0,
+      "Negative": 0.0
+    },
+    "2\u20134": {
+      "Beneficial": 0.998,
+      "Neutral": 0.002,
+      "Negative": 0.0
+    },
+    "4\u20136": {
+      "Beneficial": 0.953,
+      "Neutral": 0.047,
+      "Negative": 0.0
+    },
+    "6\u20138": {
+      "Beneficial": 0.717,
+      "Neutral": 0.283,
+      "Negative": 0.0
+    },
+    ">8": {
+      "Beneficial": 0.139,
+      "Neutral": 0.596,
+      "Negative": 0.265
+    }
   }
 }
