@@ -9,10 +9,25 @@ The common configuration is in [`config.py`](./config.py).
   analysis of the input features and four targets.
 - [`notebook_template.ipynb`](./notebook_template.ipynb): starter notebook for
   classification or regression models.
-- [`example_model.ipynb`](./example_model.ipynb): working KNN classifier
-  example for `overall_impact`.
-- [`mutlinomial_logistic_regression_habits.ipynb`](./mutlinomial_logistic_regression_habits.ipynb):
-  multinomial classifier used by the overall-impact API.
+- [`baseline_models.ipynb`](./baseline_models.ipynb): mean and majority-class
+  baselines for all four targets.
+- [`linear_regression.ipynb`](./linear_regression.ipynb): linear regression for
+  the three regression targets.
+- [`svc_svr.ipynb`](./svc_svr.ipynb): support vector regression and
+  classification.
+- [`xgboost.ipynb`](./xgboost.ipynb): XGBoost regression and classification.
+- [`random-forest_extra-trees.ipynb`](./random-forest_extra-trees.ipynb): random
+  forest and extra trees for all four targets.
+- [`multinomial_logistic_regression.ipynb`](./multinomial_logistic_regression.ipynb):
+  multinomial logistic regression for `overall_impact`.
+- [`kmeans_model.ipynb`](./kmeans_model.ipynb): k-means student user types and
+  an at-risk screen for `overall_impact`.
+- [`test_evaluation.ipynb`](./test_evaluation.ipynb): held-out test-set
+  evaluation of the selected models.
+- [`archive/`](./archive/): earlier notebooks kept for reference.
+
+Model results are summarised in
+[`model_results_comparison.md`](../model_results_comparison.md).
 
 Reusable code is in [`lib/`](./lib/):
 
@@ -20,6 +35,8 @@ Reusable code is in [`lib/`](./lib/):
 lib/
 ├── base.py                 # Shared BaseModel wrapper
 ├── preprocessing.py        # Configurable preprocessing pipeline
+├── evaluation.py           # Cross-validation scoring
+├── models/                 # Custom estimator definitions (importable by the API and tests)
 └── data/
     ├── download.py         # Kaggle dataset download
     ├── loading.py          # Target and input-feature loading
@@ -115,7 +132,7 @@ After fitting a `BaseModel`, save it as a joblib file:
 ```python
 from pathlib import Path
 
-artifact = Path("models") / TARGET / "model.joblib"
+artifact = Path("models") / TARGET / f"{model_name}.joblib"   # e.g. random_forest.joblib
 model.save(artifact)
 ```
 
@@ -128,11 +145,15 @@ models/academic_performance_gpa/
 models/perceived_stress_score/
 ```
 
-The habits notebook saves the API-ready classifier to
-`models/overall_impact/multinomial_logistic_regression_api.joblib`. Its estimator
-is defined in `notebooks.lib.multinomial_logistic_regression` so the saved
-pipeline can be loaded outside Jupyter. Run the notebook through the save cell
-to regenerate it. The legacy API still uses `models/model.pkl`.
+Define any custom estimator in [`lib/models/`](./lib/models/), not in the
+notebook, so the saved pipeline can be loaded outside Jupyter by the API and
+the tests. For example, the multinomial notebook saves
+`models/overall_impact/multinomial_logistic_regression.joblib` using the
+estimator in `notebooks.lib.models.multinomial_logistic_regression`.
+
+The API serves the models listed in `MODEL_FILES` in
+[`app/predictor.py`](../app/predictor.py). To change a deployed model, follow
+"Changing a deployed model" in [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 
 The multinomial estimator optionally accepts `class_weight`, a mapping from
 original class labels to positive, finite weights, for example
